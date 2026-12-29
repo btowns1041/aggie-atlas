@@ -4,7 +4,7 @@ Helps people at NC A&T find opportunities that fit them, using public data.
 The first goal: a student types an interest and gets labs that fit, each with a
 reason they can check.
 
-**Status:** setup. There is no search yet. See [the plan](docs/PLAN.md).
+**Status:** loading data for the first 3 professors. There is no search yet. See [the plan](docs/PLAN.md).
 
 This is a student project, not an official NC A&T site.
 
