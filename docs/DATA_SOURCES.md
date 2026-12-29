@@ -50,5 +50,10 @@ Docs: https://www.grants.gov/api/api-guide
 
 ## N.C. A&T websites
 
-`profiles.ncat.edu` and `ncat.edu` refused automated reading (403). Do not scrape
-them or work around the block. Type in what is needed by hand, and link to it.
+`profiles.ncat.edu` refused automated reading (403). On `www.ncat.edu`, some
+requests were refused and others worked. Do not scrape either site or work around
+a block. Type in what is needed by hand, and link to it.
+
+The university's [copyright notice](https://www.ncat.edu/dlarc/copyright-notice.php)
+generally allows non-profit educational use, but not commercial use without
+written permission. Ask the university before a public launch.
