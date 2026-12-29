@@ -45,7 +45,7 @@ Setup:
 - [x] Python environment and a Postgres database on this Mac
 - [x] `db/connection.py`, adapted from Brother Eye
 - [x] One passing test that connects to the database
-- [ ] Public GitHub repo, with the same test passing in Actions
+- [x] Public GitHub repo, with the same test passing in Actions
 
 Problem check, written in `docs/problem-notes.md`:
 
