@@ -1,0 +1,128 @@
+# Interfaces
+
+What each phase can count on, so phases 3 to 6 can be built at the same time.
+Tables are defined in `db/schema.sql`. The ontology (`ontology/ontology.yaml`)
+lists the ones that may be shown to users.
+
+## Tables
+
+| Table | Filled by | Holds |
+|---|---|---|
+| sources | every loader, with `save_source` | web address, name, license, when it was read |
+| researchers | 2, 3 | professors. `takes_undergrads` stays `unknown` without a source for the answer |
+| name_matches | 2, 3 | "is this outside record our professor?" Hidden from users |
+| match_labels | 3 | hand labels (`same`, `different`, `unsure`), who labeled, and some `set_aside`. Hidden |
+| papers, topics, paper_topics, researcher_papers | 2 | papers of confirmed matches |
+| paper_checks | 2 | a person's verdict on one paper. Hidden |
+| grants, researcher_grants | 2 | grants already won |
+| opportunities | 5 | grants people can still apply for |
+| companies, majors, company_topics, company_majors | 6 | companies, typed in by hand |
+| result_ratings | 4, 5, 6 | good or bad, and the kind of tester. Hidden |
+
+Rules:
+
+- Every table has an integer `id`. Every fact has a `source_id`, and the web
+  address points to a page a person can open to check it.
+- `name_matches.status` starts as `suggested`. Only a person changes it, with
+  `loaders/review.py`. Code may fill in `score` and nothing else.
+- Labeling a pair in Phase 3 adds a `name_matches` row if there is none, as
+  `suggested` with no score. So `loaders.review list` can show extra rows, some of
+  them random pairs. A label never confirms or rejects a match.
+- `researcher_papers` and `researcher_grants` hold only confirmed links, minus
+  papers marked wrong. A page can show every row. A rejected match loses its rows.
+- `result_ratings.query` is what was searched for. For grant matches, write
+  `grant match`. Never put a person's name in it.
+- An open grant is one with `still_listed` true and no deadline in the past. The
+  loader sets `still_listed` to false when Grants.gov drops a grant.
+- `topics` is shared. Add one with `INSERT ... ON CONFLICT (name) DO NOTHING`.
+
+`name_matches.evidence` for each system. A missing value is `null` or `[]`:
+
+```text
+openalex  outside_id is an author ID, such as A123
+  other_names: [text]    orcid: text    works_count: number    topics: [text]
+  schools: [{name: text, years: [number]}]
+
+nsf       outside_id is an award number, one row for each person on each award
+  role: "lead" or "co-lead"    award_title: text    school: text
+  starts_on, ends_on: "YYYY-MM-DD"    investigators: [text], lead first
+  nsf_person_id: text, only known for the lead
+```
+
+## Who owns which files
+
+A phase edits only its own files. Put tests in `tests/test_<file>.py`.
+
+| Phase | Owns |
+|---|---|
+| 2 | `db/`, `ontology/`, `loaders/`, `requirements.txt`, `ruff.toml`, CI, `docs/PLAN.md`, this file |
+| 3 | `matching/`, `labeling/` |
+| 4 | `search/`, `web/` (the app, shared layout and CSS), except the parts below |
+| 5 | `grants/`, `web/routes/grants.py`, `web/static/grants/` |
+| 6 | `internships/`, `web/routes/internships.py`, `web/static/internships/` |
+
+Need a change in another phase's file? Ask that phase.
+
+Each `web/routes/<name>.py` exports a FastAPI `router`. `web/app.py` already
+includes all of them, under `/api/research`, `/api/grants`, `/api/internships` and
+`/api/ratings`, and serves `web/static/`. So `web/static/grants/index.html` opens
+at `/grants/`.
+
+## Shared code
+
+| Use | For |
+|---|---|
+| `loaders.fetch.fetch_json(api, url, params, body=, secret_params=, clean=, refresh=)` | every API call. Saves each answer once under `data/<api>/` and removes emails |
+| `loaders.sources.save_source(conn, url, name, fetched_at, license)` | returns a `source_id` |
+| `ontology.loader.load_ontology()` | types, labels and tables |
+| `web.database.Database` | a route argument that is a database connection |
+| `web/static/common.js` | `element`, `link`, `getJson`, `ratingButtons`. Never put outside text in `innerHTML` |
+
+People and outside records, for phase 3:
+
+```text
+loaders.add_researcher.add_researcher(conn, name: str, department: str,
+    source_url: str, fetched_at: datetime, profile_url: str | None = None,
+    source_name: str = ...) -> int
+  safe to run twice, returns the researcher id
+loaders.openalex.find_candidates(conn, researcher_id: int, wide=False, refresh=False)
+  wide=True looks for everyone at A&T with the same last name
+loaders.openalex.fetch_author_papers(author_id: str, limit: int = 5) -> list[dict]
+  title, year and url of a few papers, before a match is confirmed. Saves
+  nothing in the database
+loaders.nsf.find_candidates(conn, researcher_id: int, refresh=False)
+  every A&T award with an investigator who has the same last name
+```
+
+A loader function takes `conn` and does not commit. The command line part opens
+the connection, which commits at the end if nothing failed.
+
+## Tests
+
+`TEST_DATABASE_URL` in `.env` names the test database. Use `aggie_atlas_test_p2` to
+`aggie_atlas_test_p6`, one for each phase. It is created on the first run. Use the
+`db` fixture, or `saved_db` when the code opens its own connection. The internet
+is blocked. Label made-up data FAKE.
+
+## Parts Brandon writes
+
+Each is a stub that raises `NotImplementedError`, with a skipped test. Nobody else
+writes these, not even a simple version. Other code must say "not built yet" when
+it catches that error, and never show made-up scores.
+
+| Phase | File | Function | Returns |
+|---|---|---|---|
+| 3 | `matching/scoring.py` | `score_name_match(person: Person, record: OutsideRecord)` | `float`, from 0 to 1 |
+| 4 | `search/ranking.py` | `rank_researchers(conn, query: str, limit: int = 5)` | `list[RankedResearcher]`, best first |
+| 5 | `grants/matching.py` | `match_grants(conn, researcher_id: int, open_opportunity_ids: Sequence[int], limit: int = 10)` | `list[GrantMatch]`, best first |
+
+- `Person`: `name: str`, `department: str`
+- `OutsideRecord`: `system: str`, `name: str`, `evidence: dict` (above)
+- `RankedResearcher`: `researcher_id: int`, `score: float`, `paper_ids` and
+  `grant_ids: tuple[int, ...]`
+- `GrantMatch`: `opportunity_id: int`, `score: float`, `paper_ids` and
+  `grant_ids: tuple[int, ...]`
+
+The `paper_ids` and `grant_ids` are the records that made it fit. Claude's code
+turns them into the reason shown on the page. Claude's code also removes closed
+grants before calling `match_grants`.
