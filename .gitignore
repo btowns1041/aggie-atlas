@@ -1,0 +1,22 @@
+# Secrets: the real .env must never be committed
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# macOS and editors
+.DS_Store
+.vscode/
+
+# Claude Code worktrees (one folder per phase)
+.claude/worktrees/
+
+# Saved API responses and database dumps stay on this computer
+data/
+*.dump
