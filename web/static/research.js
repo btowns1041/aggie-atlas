@@ -1,8 +1,7 @@
 // The search page.
-import { element, getJson, ratingButtons } from "/common.js";
+import { el, getJson, ratingButtons, sourceLine } from "/common.js";
 import {
-  count, grantItem, graphAddress, group, pageLink, paperItem, professorAddress, say, sourceLine,
-  undergradLine,
+  count, grantItem, graphAddress, pageLink, paperItem, professorAddress, say, undergradLine,
 } from "/research-parts.js";
 
 const form = document.getElementById("search");
@@ -12,25 +11,25 @@ const results = document.getElementById("results");
 let latest = 0; // so a slow old search cannot replace a newer one
 
 function resultCard({ researcher, reason }, position, query) {
-  const card = element("li", "", "card");
-  const heading = element("h2");
+  const card = el("li", { class: "card" });
+  const heading = el("h2");
   heading.append(`${position}. `, pageLink(professorAddress(researcher.id), researcher.name));
   const found = [];
   if (reason.papers.length) found.push(count(reason.papers.length, "paper"));
   if (reason.grants.length) found.push(count(reason.grants.length, "grant"));
   card.append(
     heading,
-    element("p", researcher.department),
+    el("p", {}, researcher.department),
     sourceLine(researcher.source),
     undergradLine(researcher),
-    element("h3", `Why this result: ${found.join(" and ")}`),
-    group("ul", "reason", ...reason.papers.map(paperItem), ...reason.grants.map(grantItem)),
+    el("h3", {}, `Why this result: ${found.join(" and ")}`),
+    el("ul", { class: "reason" }, ...reason.papers.map(paperItem), ...reason.grants.map(grantItem)),
     pageLink(graphAddress("Researcher", researcher.id), `See links for ${researcher.name}`),
   );
 
   // The buttons appear after the tester says which they are, so no rating is
   // saved under a guess.
-  const place = element("div");
+  const place = el("div");
   place.setAttribute("role", "group");
   place.setAttribute("aria-label", `Rate ${researcher.name}`);
   const showButtons = () => {
@@ -72,7 +71,7 @@ async function search(query) {
   }
   say(`${count(answer.results.length, "professor")} for "${answer.query}", best first.${hidden}`);
   tester.hidden = false;
-  results.append(group("ol", "plain",
+  results.append(el("ol", { class: "plain" },
     ...answer.results.map((item, index) => resultCard(item, index + 1, answer.query))));
 }
 

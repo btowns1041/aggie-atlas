@@ -1,5 +1,5 @@
-import { element, getJson } from "/common.js";
-import { grantCard, notice } from "/grants/shared.js";
+import { el, getJson, notice } from "/common.js";
+import { grantCard } from "/grants/shared.js";
 
 const form = document.getElementById("filters");
 const results = document.getElementById("results");
@@ -12,11 +12,8 @@ let newest = 0; // Ignore an answer that arrives after a newer question.
 function fillAgencies(chosen) {
   // Keep a chosen agency with no open grants left, so the filter stays visible.
   const all = chosen && !agencies.includes(chosen) ? [chosen, ...agencies] : agencies;
-  const options = ["", ...all].map((name) => {
-    const option = element("option", name || "All agencies");
-    option.value = name;
-    return option;
-  });
+  const options = ["", ...all].map((name) =>
+    el("option", { value: name }, name || "All agencies"));
   form.elements.agency.replaceChildren(...options);
   form.elements.agency.value = chosen;
 }
@@ -32,10 +29,7 @@ function open(page) {
 }
 
 function pageButton(page, text) {
-  const button = element("button", text);
-  button.type = "button";
-  button.addEventListener("click", () => open(page));
-  return button;
+  return el("button", { type: "button", onclick: () => open(page) }, text);
 }
 
 async function show() {

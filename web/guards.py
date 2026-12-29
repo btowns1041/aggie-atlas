@@ -1,4 +1,4 @@
-"""Checks shared by routes that take input."""
+"""Checks on what a request sends."""
 
 from urllib.parse import urlsplit
 
@@ -9,11 +9,15 @@ from pydantic import AfterValidator
 def only_from_this_app(request: Request) -> None:
     """Refuse a change that another website tries to send through the browser.
 
-    A browser adds Origin, the site a request came from, to every POST, and a
-    page cannot fake it. It must be this same app, on this computer.
+    web/app.py runs this for every route, so a new route needs nothing extra. It
+    lets reads through, so a GET route must never change data.
 
-        @router.post("", dependencies=[Depends(only_from_this_app)])
+    A browser adds Origin, the site a request came from, to every request that is
+    not a plain read, and a page cannot fake it. It must be this same app, on this
+    computer.
     """
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
     host = request.headers.get("host", "")
     try:
         name = urlsplit(f"//{host}").hostname

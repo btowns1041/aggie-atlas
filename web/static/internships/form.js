@@ -1,4 +1,5 @@
-import { companyId, el, getData, notice, postData } from "./parts.js";
+import { el, getJson, notice, postJson } from "/common.js";
+import { companyId } from "./parts.js";
 
 const FIELDS = ["name", "majors", "topics", "job_page_url", "source_url", "last_checked_on"];
 // The checks on the server name the fields as the CSV does. Say it in plain words.
@@ -56,7 +57,7 @@ async function checkTopics() {
   let parts;
   try {
     const wanted = new URLSearchParams({ typed: topics.value });
-    const { matched, unmatched } = await getData(`/api/internships/topic-check?${wanted}`);
+    const { matched, unmatched } = await getJson(`/api/internships/topic-check?${wanted}`);
     parts = unmatched.map(unmatchedLine);
     if (matched.length) parts.unshift(el("p", {}, `Matches: ${matched.join("; ")}`));
   } catch (error) {
@@ -77,7 +78,7 @@ form.addEventListener("submit", async (event) => {
   save.disabled = true;
   message.replaceChildren();
   try {
-    const saved = await postData(address, Object.fromEntries(new FormData(form)));
+    const saved = await postJson(address, Object.fromEntries(new FormData(form)));
     location.assign(`/internships/company.html?id=${saved.id}`);
   } catch (error) {
     showProblems(error.message);
@@ -91,7 +92,7 @@ async function start() {
   document.querySelector("#back").href = `/internships/company.html?id=${id}`;
   save.disabled = true;
   try {
-    const { company } = await getData(address);
+    const { company } = await getJson(address);
     form.elements.name.value = company.name;
     for (const name of ["majors", "topics"]) form.elements[name].value = company[name].join("; ");
     form.elements.job_page_url.value = company.job_page_url;

@@ -8,10 +8,11 @@ There is no sign-in, so run it only on this computer.
 
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from web.guards import only_from_this_app
 from web.routes import grants, internships, ratings, research
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -30,7 +31,13 @@ SECURITY_HEADERS = {
 }
 
 # The automatic docs pages load scripts from another site, which we do not allow.
-app = FastAPI(title="Aggie Atlas", docs_url=None, redoc_url=None)
+# The guard here covers every route, so no route can forget it.
+app = FastAPI(
+    title="Aggie Atlas",
+    docs_url=None,
+    redoc_url=None,
+    dependencies=[Depends(only_from_this_app)],
+)
 # Refuse requests addressed to any other name, so another website cannot reach
 # this app by pointing its own domain at 127.0.0.1. "testserver" is the name
 # FastAPI's test client uses.

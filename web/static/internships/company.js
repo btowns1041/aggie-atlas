@@ -1,6 +1,5 @@
-import {
-  checkedLine, companyId, el, getData, notice, outsideLink, postData, sourceLine, tagLine,
-} from "./parts.js";
+import { el, getJson, link, notice, postJson, sourceLine } from "/common.js";
+import { checkedLine, companyId, tagLine } from "./parts.js";
 
 const box = document.querySelector("#company");
 const id = companyId();
@@ -17,7 +16,7 @@ function sharedTopic(topic) {
       "ul",
       { class: "papers" },
       topic.papers.map((paper) =>
-        el("li", {}, outsideLink(paper.url, paper.title), paper.year ? ` (${paper.year})` : ""),
+        el("li", {}, link(paper.url, paper.title), paper.year ? ` (${paper.year})` : ""),
       ),
     ),
   );
@@ -29,7 +28,7 @@ function lab(professor) {
     "li",
     { class: "card" },
     el("h3", {}, professor.profile_url
-      ? outsideLink(professor.profile_url, professor.name)
+      ? link(professor.profile_url, professor.name)
       : professor.name),
     el("p", { class: "quiet" }, `${professor.department}. Takes undergrads: ${undergrads}.`),
     professor.shared_topics.map(sharedTopic),
@@ -47,7 +46,7 @@ function show({ company, labs, stale_after_days: days }, message) {
   box.replaceChildren(
     el("h1", {}, company.name),
     checkedLine(company, days),
-    el("p", {}, outsideLink(company.job_page_url, `${company.name} job page`)),
+    el("p", {}, link(company.job_page_url, `${company.name} job page`)),
     el("p", { class: "quiet" }, "Being listed here does not mean this company is hiring."),
     tagLine("Majors", company.majors),
     tagLine("Topics", company.topics),
@@ -68,7 +67,7 @@ function show({ company, labs, stale_after_days: days }, message) {
 async function markChecked(button, status) {
   button.disabled = true;
   try {
-    await postData(`${address}/checked`, {});
+    await postJson(`${address}/checked`, {});
   } catch (error) {
     status.replaceChildren(notice(`Not saved. ${error.message}`, "error"));
     button.disabled = false;
@@ -79,7 +78,7 @@ async function markChecked(button, status) {
 
 async function load(message) {
   try {
-    show(await getData(address), message);
+    show(await getJson(address), message);
   } catch (error) {
     box.replaceChildren(notice(error.message, "error"));
   }

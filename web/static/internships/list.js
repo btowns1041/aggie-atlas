@@ -1,6 +1,5 @@
-import {
-  checkedLine, el, getData, notice, outsideLink, sourceLine, tagLine,
-} from "./parts.js";
+import { el, getJson, link, notice, sourceLine } from "/common.js";
+import { checkedLine, tagLine } from "./parts.js";
 
 const list = document.querySelector("#companies");
 const count = document.querySelector("#count");
@@ -14,7 +13,7 @@ function card(company, staleAfterDays) {
     checkedLine(company, staleAfterDays),
     tagLine("Majors", company.majors),
     tagLine("Topics", company.topics),
-    el("p", {}, outsideLink(company.job_page_url, `${company.name} job page`)),
+    el("p", {}, link(company.job_page_url, `${company.name} job page`)),
     sourceLine(company.source),
   );
 }
@@ -29,7 +28,7 @@ async function load() {
   for (const name of ["major_id", "topic_id"]) {
     if (asked.get(name)) wanted.set(name, asked.get(name));
   }
-  const data = await getData(`/api/internships/companies?${wanted}`);
+  const data = await getJson(`/api/internships/companies?${wanted}`);
   fill(document.querySelector("#major"), data.choices.majors, asked.get("major_id"));
   fill(document.querySelector("#topic"), data.choices.topics, asked.get("topic_id"));
   const total = data.companies.length;

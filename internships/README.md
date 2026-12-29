@@ -71,7 +71,7 @@ Going through the whole list before each career fair is a good habit.
 | `topics.py` | exact topic matches, and suggestions by plain text |
 | `store.py` | all the SQL: saving, filters, labs that share a topic |
 | `import_csv.py` | the import command and its report |
-| `web/routes/internships.py` | the data the pages load and save, and protection against other websites |
+| `web/routes/internships.py` | the data the pages load and save |
 | `web/static/internships/` | the list, company and form pages |
 
 There is no score or ranking. Labs are in alphabetical order. The link is company,
