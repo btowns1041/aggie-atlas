@@ -107,15 +107,20 @@ Match decisions, for the review command and the review page (`loaders/matches.py
 
 ```text
 list_matches(conn, researcher_id=None, status="suggested", system=None) -> list[dict]
-  id, system, outside_id, outside_name, evidence, score, researcher_id,
-  researcher, department, url. In id order, never by score
+  id, system, outside_id, outside_name, status, evidence, score, researcher_id,
+  researcher, department, url, source_name, fetched_at. In id order, never by
+  score. status=None gives every status. papers_to_remove and grants_to_remove
+  are what rejecting or undoing this one match would remove
+list_progress(conn) -> list[dict]
+  researcher_id, researcher, department, matches_decided, matches_total,
+  papers_checked, papers_total, one row for every researcher
 decide(conn, match_ids: list[int], status) -> Decision
   status: "confirmed", "rejected", or "suggested" to undo
   Decision: matches (id, system, outside_name, researcher_id, researcher),
   papers_removed, grants_removed. Changes nothing if any id is wrong
 list_papers(conn, researcher_id, show_all=False) -> list[dict]
   id, year, title, linked, name_on_paper, school_on_paper, verdict, note, url,
-  topics. Only unchecked papers, unless show_all
+  source_name, fetched_at, topics. Only unchecked papers, unless show_all
 check_papers(conn, researcher_id, paper_ids: list[int], verdict, note=None) -> list[int]
   verdict: "correct" or "wrong". Returns the papers that are not linked afterwards
 list_grants(conn, researcher_id) -> list[dict]
