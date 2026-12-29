@@ -42,10 +42,10 @@ Both halves run side by side.
 
 Setup:
 
-- [ ] Python environment and a Postgres database on this Mac
-- [ ] `db/connection.py`, adapted from Brother Eye
-- [ ] One passing test that connects to the database
-- [ ] Public GitHub repo, with the same test passing in Actions
+- [x] Python environment and a Postgres database on this Mac
+- [x] `db/connection.py`, adapted from Brother Eye
+- [x] One passing test that connects to the database
+- [x] Public GitHub repo, with the same test passing in Actions
 
 Problem check, written in `docs/problem-notes.md`:
 
@@ -57,7 +57,7 @@ Problem check, written in `docs/problem-notes.md`:
 - [ ] Ask around A&T whether anybody already uses the name Aggie Atlas. (One web
       search on 2026-12-29 found nothing by that exact name. Texas A&M has an
       "Aggie Map".)
-- [ ] Pick one department to start with.
+- [x] Pick one department to start with: Computer Science.
 
 **Done when:** the test passes on GitHub, the notes say what students struggle
 with, and a department is picked. If students do not struggle, change the plan
