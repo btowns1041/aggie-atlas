@@ -20,6 +20,7 @@ from psycopg.types.json import Jsonb
 
 from db.connection import connect
 from loaders.fetch import FetchError, fetch_json
+from loaders.names import read_name
 from loaders.sources import save_source
 
 API_URL = "https://api.nsf.gov/services/v1/awards.json"
@@ -132,14 +133,26 @@ def find_candidates(conn: psycopg.Connection, researcher_id: int, refresh: bool 
     again never changes a person's decision. Returns how many awards were found.
     """
     last_name = _last_name(_researcher_name(conn, researcher_id))
+    saved_names = dict(
+        conn.execute(
+            "SELECT outside_id, outside_name FROM name_matches"
+            " WHERE researcher_id = %s AND outside_system = 'nsf'",
+            (researcher_id,),
+        ).fetchall()
+    )
     count = 0
     for award in fetch_school_awards(refresh):
         people = _investigators(award)
-        # The table has one row per award, so take the first. The lead is first.
-        match = next((person for person in people if _last_name(person[0]) == last_name), None)
-        if match is None:
+        same_last_name = [person for person in people if _last_name(person[0]) == last_name]
+        if not same_last_name:
             continue
-        name, role = match
+        # The table has one row per award. Keep the person it is already about,
+        # because decisions and labels belong to that name. Otherwise take the
+        # first. The lead is first.
+        saved = saved_names.get(award["id"])
+        name, role = next(
+            (person for person in same_last_name if person[0] == saved), same_last_name[0]
+        )
         starts_on, ends_on = parse_date(award["startDate"]), parse_date(award["expDate"])
         evidence = {
             "role": role,
@@ -230,10 +243,9 @@ def _investigators(award: dict) -> list[tuple[str, str]]:
 
 
 def _last_name(name: str) -> str:
-    """The final word, without accents or capital letters."""
-    letters = unicodedata.normalize("NFKD", name)
-    words = "".join(c for c in letters if not unicodedata.combining(c)).casefold().split()
-    return words[-1] if words else ""
+    """Without accents or capital letters, which NSF often leaves out."""
+    letters = unicodedata.normalize("NFKD", read_name(name).last)
+    return "".join(c for c in letters if not unicodedata.combining(c)).casefold()
 
 
 def _researcher_name(conn: psycopg.Connection, researcher_id: int) -> str:

@@ -74,6 +74,7 @@ at `/grants/`.
 |---|---|
 | `loaders.fetch.fetch_json(api, url, params, body=, secret_params=, clean=, refresh=)` | every API call. Saves each answer once under `data/<api>/` and removes emails |
 | `loaders.sources.save_source(conn, url, name, fetched_at, license)` | returns a `source_id` |
+| `loaders.names.read_name(name)` | `first` and `last` as written, without "Jr." or "Ph.D.". Reads names only, never compares them |
 | `ontology.loader.load_ontology()` | types, labels and tables |
 | `web.database.Database` | a route argument that is a database connection |
 | `web/static/common.js` | `el`, `link`, `showDate`, `sourceLine`, `notice`, `getJson`, `postJson`, `ratingButtons`. Never put outside text in `innerHTML`, and use `link` for every outside address |
