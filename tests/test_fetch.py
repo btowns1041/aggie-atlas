@@ -55,6 +55,13 @@ def test_a_secret_is_sent_but_never_saved(api):
     assert "fake.edu" not in files[0].read_text()
 
 
+def test_a_request_does_not_name_the_project(api):
+    fetch_json("fake", URL, {"q": "x"}, body={"page": 1})
+    sent = f"{api[0].full_url} {api[0].header_items()} {api[0].data}".lower()
+    assert "python-research-client/1.0" in sent
+    assert not any(word in sent for word in ("aggie", "atlas", "brandon", "btowns"))
+
+
 def test_a_secret_is_not_in_an_error(monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
 

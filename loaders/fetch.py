@@ -27,7 +27,8 @@ from db.connection import ENV_FILE
 # The main folder, not a phase's worktree, so copies outlive the worktree.
 DEFAULT_DATA_DIR = Path.home() / "AI_Projects" / "aggie-atlas" / "data"
 TIMEOUT_SECONDS = 30
-USER_AGENT = "aggie-atlas-student-project"
+# Sent to outside services, so it must not name the project or a person.
+USER_AGENT = "python-research-client/1.0"
 EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 
 
