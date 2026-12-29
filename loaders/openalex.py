@@ -22,7 +22,7 @@ from psycopg.types.json import Jsonb
 
 from db.connection import ENV_FILE, connect
 from loaders.fetch import Fetched, FetchError, fetch_json
-from loaders.matches import link_papers
+from loaders.matches import link_papers, list_matches
 from loaders.names import read_name
 from loaders.sources import save_source
 
@@ -163,13 +163,10 @@ def _load_papers_for(
     conn: psycopg.Connection, researcher_id: int, refresh: bool, spending: Spending
 ) -> PaperSummary:
     summary = PaperSummary(_researcher_name(conn, researcher_id))
-    matches = conn.execute(
-        "SELECT id, outside_id FROM name_matches WHERE researcher_id = %s"
-        " AND outside_system = 'openalex' AND status = 'confirmed' ORDER BY id",
-        (researcher_id,),
-    ).fetchall()
+    matches = list_matches(conn, researcher_id, "confirmed", "openalex")
     summary.confirmed = len(matches)
-    for match_id, author_id in matches:
+    for match in matches:
+        author_id = match["outside_id"]
         works, total = _fetch_all(
             "works", _works_question(author_id), LIST_COST, refresh, spending
         )
@@ -184,7 +181,7 @@ def _load_papers_for(
             if name is None and school is None:
                 summary.author_not_shown += 1
             papers[_save_paper(conn, work, fetched_at)] = (name, school)
-        links = link_papers(conn, match_id, papers)
+        links = link_papers(conn, match["id"], papers)
         summary.linked += links.linked
         summary.marked_wrong += links.marked_wrong
         summary.other_record += links.other_record

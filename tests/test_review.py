@@ -113,7 +113,7 @@ def test_grants_command(saved_db, capsys):
     award = add_match(saved_db, person, "5", system="nsf")
     main(["confirm", str(award)])
     assert f"loaders.nsf grants --researcher {person}" in capsys.readouterr().out
-    add_grant(saved_db, person, award)
+    add_grant(saved_db, person, "5")
     main(["grants", str(person)])
     output = capsys.readouterr().out
     assert "FAKE grant" in output and "Role: lead" in output

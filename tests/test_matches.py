@@ -60,7 +60,7 @@ def test_reject_and_undo_remove_only_what_nothing_else_supports(db, status):
     kept_paper = add_paper(db, kept, "W2")
     shared = add_paper(db, match, "W3")
     link_papers(db, kept, {shared: ("K. Person", None)})
-    add_grant(db, person, award)
+    grant = add_grant(db, person, "5")
 
     decision = decide(db, [match, award], status)
     assert (decision.papers_removed, decision.grants_removed) == (1, 1)
@@ -70,8 +70,9 @@ def test_reject_and_undo_remove_only_what_nothing_else_supports(db, status):
     assert list_grants(db, person) == []
     assert count(db, "papers") == 3
 
-    # Changing your mind brings the papers back without loading them again.
-    decide(db, [match], "confirmed")
+    # Changing your mind brings them back without loading again.
+    decide(db, [match, award], "confirmed")
+    assert [row["id"] for row in list_grants(db, person)] == [grant]
     assert {paper["id"] for paper in list_papers(db, person)} == {alone, kept_paper, shared}
 
 

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from psycopg.types.json import Jsonb
 
-from loaders.matches import decide, link_papers
+from loaders.matches import decide, link_grants, link_papers
 from loaders.sources import save_source
 
 
@@ -25,7 +25,8 @@ def add_match(db, person, outside_id="A1", system="openalex", name="F. Person", 
     match = db.execute(
         "INSERT INTO name_matches (researcher_id, outside_system, outside_id, outside_name,"
         " evidence, source_id) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-        (person, system, outside_id, name, Jsonb(evidence or {}), add_source(db, outside_id)),
+        (person, system, outside_id, name, Jsonb(evidence or {"role": "lead"}),
+         add_source(db, outside_id)),
     ).fetchone()[0]
     if status != "suggested":
         decide(db, [match], status)
@@ -43,17 +44,14 @@ def add_paper(db, match, openalex_id="W1", title="FAKE paper"):
     return paper
 
 
-def add_grant(db, person, match, number="1"):
+def add_grant(db, person, number="1"):
+    """Add a grant. It is linked only if the person has a confirmed match for it."""
     grant = db.execute(
         "INSERT INTO grants (award_number, title, funder, starts_on, source_id)"
         " VALUES (%s, 'FAKE grant', 'FAKE funder', '2020-01-01', %s) RETURNING id",
         (number, add_source(db, f"grant{number}")),
     ).fetchone()[0]
-    db.execute(
-        "INSERT INTO researcher_grants (researcher_id, grant_id, name_match_id, role)"
-        " VALUES (%s, %s, %s, 'lead')",
-        (person, grant, match),
-    )
+    link_grants(db, person)
     return grant
 
 

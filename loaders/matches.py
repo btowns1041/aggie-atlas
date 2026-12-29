@@ -30,6 +30,15 @@ _PAPERS_THAT_BELONG = """
 """
 
 
+# An award number belongs to one grant, so the match itself says which grant.
+_GRANTS_THAT_BELONG = """
+    SELECT m.researcher_id, g.id AS grant_id, m.id AS name_match_id, m.evidence->>'role' AS role
+    FROM name_matches m JOIN grants g ON g.award_number = m.outside_id
+    WHERE m.researcher_id = ANY(%(people)s)
+    AND m.outside_system = 'nsf' AND m.status = 'confirmed'
+"""
+
+
 @dataclass(frozen=True)
 class Decision:
     matches: list[dict]  # id, system, outside_name, researcher_id, researcher
@@ -85,8 +94,8 @@ def list_matches(
     if researcher_id is not None:
         get_researcher(conn, researcher_id)
     return conn.cursor(row_factory=dict_row).execute(
-        "SELECT m.id, m.outside_system AS system, m.outside_name, m.evidence, m.score,"
-        " m.researcher_id, r.name AS researcher, r.department, s.url"
+        "SELECT m.id, m.outside_system AS system, m.outside_id, m.outside_name,"
+        " m.evidence, m.score, m.researcher_id, r.name AS researcher, r.department, s.url"
         " FROM name_matches m JOIN researchers r ON r.id = m.researcher_id"
         " JOIN sources s ON s.id = m.source_id"
         " WHERE m.status = %(status)s"
@@ -121,11 +130,8 @@ def decide(conn: psycopg.Connection, match_ids: list[int], status: str) -> Decis
         " WHERE id = ANY(%(ids)s) AND status <> %(status)s",
         {"status": status, "ids": ids},
     )
-    papers_removed = _update_paper_links(conn, [match["researcher_id"] for match in matches])
-    if status == "confirmed":
-        return Decision(matches, papers_removed, 0)
-    grants = conn.execute("DELETE FROM researcher_grants WHERE name_match_id = ANY(%s)", (ids,))
-    return Decision(matches, papers_removed, grants.rowcount)
+    people = [match["researcher_id"] for match in matches]
+    return Decision(matches, _update_paper_links(conn, people), _update_grant_links(conn, people))
 
 
 @_one_change_at_a_time
@@ -159,6 +165,12 @@ def link_papers(
     return PaperLinks(*counts)
 
 
+@_one_change_at_a_time
+def link_grants(conn: psycopg.Connection, researcher_id: int) -> None:
+    """Link the saved grants that belong to this researcher. Call after saving grants."""
+    _update_grant_links(conn, [researcher_id])
+
+
 def _update_paper_links(conn: psycopg.Connection, researcher_ids: list[int]) -> int:
     """Make the links match what belongs now. Returns how many were removed."""
     people = {"people": researcher_ids}
@@ -175,6 +187,25 @@ def _update_paper_links(conn: psycopg.Connection, researcher_ids: list[int]) -> 
         " ON CONFLICT (researcher_id, paper_id) DO UPDATE SET"
         " name_match_id = EXCLUDED.name_match_id, name_on_paper = EXCLUDED.name_on_paper,"
         " school_on_paper = EXCLUDED.school_on_paper",
+        people,
+    )
+    return removed.rowcount
+
+
+def _update_grant_links(conn: psycopg.Connection, researcher_ids: list[int]) -> int:
+    """The same for grants."""
+    people = {"people": researcher_ids}
+    removed = conn.execute(
+        "DELETE FROM researcher_grants l WHERE l.researcher_id = ANY(%(people)s)"
+        f" AND NOT EXISTS (SELECT 1 FROM ({_GRANTS_THAT_BELONG}) b"
+        "  WHERE b.researcher_id = l.researcher_id AND b.grant_id = l.grant_id)",
+        people,
+    )
+    conn.execute(
+        "INSERT INTO researcher_grants (researcher_id, grant_id, name_match_id, role)"
+        f" {_GRANTS_THAT_BELONG}"
+        " ON CONFLICT (researcher_id, grant_id) DO UPDATE SET"
+        " name_match_id = EXCLUDED.name_match_id, role = EXCLUDED.role",
         people,
     )
     return removed.rowcount

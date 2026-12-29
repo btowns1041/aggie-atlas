@@ -8,8 +8,10 @@ import argparse
 import os
 from datetime import UTC, date, datetime
 
+from psycopg.types.json import Jsonb
+
 from db.create_tables import create_tables
-from loaders.matches import link_papers
+from loaders.matches import link_grants, link_papers
 from loaders.sources import save_source
 
 FETCHED = datetime(2026, 12, 1, tzinfo=UTC)
@@ -61,8 +63,10 @@ def add_fake_research(conn, many_papers: int = 0) -> dict:
     grant = _add(conn, "grants", award_number="FAKE-001", title="FAKE grant for safer drones",
                  funder="FAKE funder", starts_on=date(2024, 9, 1), ends_on=date(2027, 8, 31),
                  source_id=source("grant"))
-    _add(conn, "researcher_grants", researcher_id=ada, grant_id=grant,
-         name_match_id=matches[ada], role="lead")
+    _add(conn, "name_matches", researcher_id=ada, outside_system="nsf", outside_id="FAKE-001",
+         outside_name="FAKE", evidence=Jsonb({"role": "lead"}), status="confirmed",
+         decided_at=FETCHED, source_id=source("award-match"))
+    link_grants(conn, ada)
     return {"ada": ada, "bo": bo, "drones": drones, "attack": attack, "water": water,
             "grant": grant, "topic": topic}
 
