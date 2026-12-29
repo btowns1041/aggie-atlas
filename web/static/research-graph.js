@@ -3,8 +3,8 @@
 // The picture and the list below it show the same links. The list is for
 // keyboards, screen readers and small screens. Choosing a record puts it in the
 // middle. Each one is a normal page address, so the Back button works.
-import { element, getJson } from "/common.js";
-import { graphAddress, group, pageLink, professorAddress, say, sourceLine } from "/research-parts.js";
+import { el, getJson, sourceLine } from "/common.js";
+import { graphAddress, pageLink, professorAddress, say } from "/research-parts.js";
 
 const WIDTH = 760;
 const HEIGHT = 520;
@@ -49,8 +49,8 @@ function picture(centre, others) {
 
 function key(nodes) {
   const labels = new Map(nodes.map((node) => [node.type, node.type_label]));
-  return group("p", "row quiet", ...[...labels].map(([type, label]) =>
-    group("span", "", element("span", "", `dot ${type}`), label)));
+  return el("p", { class: "row quiet" }, ...[...labels].map(([type, label]) =>
+    el("span", {}, el("span", { class: `dot ${type}` }), label)));
 }
 
 function linkList(count, data) {
@@ -60,10 +60,10 @@ function linkList(count, data) {
     .map((edge) => byId.get(edge.source === data.centre ? edge.target : edge.source));
   const amount = count.shown < count.total
     ? `showing ${count.shown} of ${count.total}` : String(count.total);
-  return group("section", "",
-    element("h2", `${count.type_label}: ${amount}`),
-    group("ul", "reason", ...others.map((other) =>
-      group("li", "", pageLink(graphAddress(other.type, other.key), other.title)))));
+  return el("section", {},
+    el("h2", {}, `${count.type_label}: ${amount}`),
+    el("ul", { class: "reason" }, ...others.map((other) =>
+      el("li", {}, pageLink(graphAddress(other.type, other.key), other.title)))));
 }
 
 async function show() {
@@ -91,13 +91,13 @@ async function show() {
   say(cut.length ? `Too many links to show all: ${cut.join(", ")}.` : "", cut.length ? "warning" : "");
 
   const content = document.getElementById("content");
-  content.append(element("p", centre.type_label));
+  content.append(el("p", {}, centre.type_label));
   if (data.source) content.append(sourceLine(data.source));
   if (centre.type === "Researcher") {
-    content.append(group("p", "", pageLink(professorAddress(centre.key), "Professor page")));
+    content.append(el("p", {}, pageLink(professorAddress(centre.key), "Professor page")));
   }
   if (!others.length) {
-    content.append(element("p", "Nothing is linked to this yet."));
+    content.append(el("p", {}, "Nothing is linked to this yet."));
     return;
   }
   content.append(picture(centre, others), key(data.nodes), ...data.counts.map((count) => linkList(count, data)));

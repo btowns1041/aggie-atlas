@@ -79,7 +79,7 @@ at `/grants/`.
 | `web.database.Database` | a route argument that is a database connection. Changes are saved when the route returns, before the answer is sent. A route never commits |
 | `web.guards.NoZeroByte` | every text input: `Annotated[str, NoZeroByte, ...]` |
 | `web.reasons.with_reasons(conn, matches)` | the reason behind each match, and how many had none |
-| `web/static/common.js` | `element`, `link`, `getJson`, `ratingButtons`. Never put outside text in `innerHTML` |
+| `web/static/common.js` | `el`, `link`, `showDate`, `sourceLine`, `notice`, `getJson`, `postJson`, `ratingButtons`. Never put outside text in `innerHTML`, and use `link` for every outside address |
 
 `web/app.py` refuses POST, PUT, PATCH and DELETE requests that do not come from the
 app's own pages, on every route. A new route needs nothing extra, but a GET route
