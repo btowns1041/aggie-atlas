@@ -124,3 +124,9 @@ def test_only_the_three_decisions_exist(saved_db, person, status):
 
 def test_unknown_professor(saved_db):
     assert client.get("/api/review/researchers/999").status_code == 404
+
+
+def test_the_page_opens_without_inline_scripts():
+    page = client.get("/review/")
+    assert page.status_code == 200
+    assert "<script>" not in page.text and "style=" not in page.text
