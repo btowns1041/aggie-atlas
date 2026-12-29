@@ -15,9 +15,13 @@ several people. Your function gives each pair a score from 0 (different people) 
    `labeling/files/computer_science.csv` and type in the professors from the
    [faculty page](https://www.ncat.edu/coe/departments/cs/people/faculty-and-staff.php).
    No emails. The page refuses automated reading, so this is by hand.
-2. `python -m labeling.import_department labeling/files/computer_science.csv`
-3. `python -m labeling.make_pairs --search`
-4. `python -m labeling.label --by YOUR_INITIALS`
+2. `.venv/bin/python -m db.create_tables`
+3. `.venv/bin/python -m labeling.import_department labeling/files/computer_science.csv`
+4. `.venv/bin/python -m labeling.make_pairs --search`
+5. `.venv/bin/python -m labeling.label --by YOUR_INITIALS`
+
+Labels are saved in `labeling/files/labels.csv` and pairs in
+`labeling/files/pairs.jsonl`. Commit both, or they are lost with this folder.
 
 Quit labeling at any time with `q` and run it again to go on. Use "unsure" when
 the evidence does not settle it. A guess makes your measurements wrong.

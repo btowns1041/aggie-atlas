@@ -26,9 +26,10 @@ from loaders.fetch import FetchError
 
 def search_everyone(conn: psycopg.Connection) -> None:
     """Save every A&T record that shares a last name with a researcher."""
+    spending = openalex.Spending()  # one limit for the whole run
     for researcher_id, name in conn.execute("SELECT id, name FROM researchers ORDER BY id"):
         print(f"Looking up {name}")
-        openalex.find_candidates(conn, researcher_id, wide=True)
+        openalex.find_candidates(conn, researcher_id, wide=True, spending=spending)
         nsf.find_candidates(conn, researcher_id)
 
 
@@ -70,7 +71,7 @@ def main() -> None:
                 search_everyone(conn)
                 conn.commit()
             added, pairs = update_pairs_file(conn, args.pairs)
-    except FetchError as error:
+    except (FetchError, openalex.LoaderError) as error:
         parser.exit(1, f"Stopped: {error}\nRun it again later. Saved answers are reused.\n")
 
     print(f"{added} new pairs, {len(pairs)} in total, in {args.pairs}")

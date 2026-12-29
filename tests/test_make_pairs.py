@@ -92,7 +92,7 @@ def test_search_looks_up_every_researcher_widely(db, people, monkeypatch):
     monkeypatch.setattr(
         command.openalex,
         "find_candidates",
-        lambda conn, researcher_id, wide=False: calls.append((researcher_id, wide)),
+        lambda conn, researcher_id, wide, spending: calls.append((researcher_id, wide)),
     )
     monkeypatch.setattr(
         command.nsf, "find_candidates", lambda conn, researcher_id: calls.append(researcher_id)

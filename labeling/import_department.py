@@ -17,7 +17,7 @@ import argparse
 import csv
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime, time
 from pathlib import Path
 
 import psycopg
@@ -102,8 +102,9 @@ def import_department(conn: psycopg.Connection, professors: list[Professor]) -> 
             name=person.name,
             department=person.department,
             source_url=person.source_url,
-            fetched_at=datetime.combine(person.fetched_on, time(), UTC),
+            fetched_at=datetime.combine(person.fetched_on, time()).astimezone(),
             profile_url=person.profile_url,
+            source_name=f"NC A&T {person.department} faculty page",
         )
         for person in professors
     ]

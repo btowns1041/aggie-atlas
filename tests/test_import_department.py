@@ -32,15 +32,16 @@ def test_importing_twice_saves_each_professor_once(db, write):
     assert import_department(db, professors) == first
 
     saved = db.execute(
-        "SELECT r.name, r.profile_url, r.takes_undergrads, s.url, s.fetched_at::date"
+        "SELECT r.name, r.profile_url, r.takes_undergrads, s.url, s.name"
         " FROM researchers r JOIN sources s ON s.id = r.source_id ORDER BY r.id"
     ).fetchall()
     assert len(saved) == 2
-    assert saved[0][:4] == (
+    assert saved[0] == (
         "Zed Fakeman",
         "https://example.test/zed",
         "unknown",
         "https://example.test/people",
+        "NC A&T Fake Department faculty page",
     )
     assert saved[1][1] is None
 

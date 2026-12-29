@@ -145,8 +145,8 @@ def make_pairs(
 ) -> list[Pair]:
     """Return the existing pairs, unchanged, followed by any new ones.
 
-    One outside record is never used in both groups, so nothing about the test
-    group can be learned from the training group.
+    One outside record is never used in both groups. Otherwise a training pair
+    could give away the answer to a test pair.
     """
     pairs = list(existing)
     seen = {pair.pair_id for pair in pairs}
