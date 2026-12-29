@@ -210,6 +210,25 @@ def test_a_candidate_is_only_a_suggestion(api, db):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="issue #7: an ending is read as the last name")
+@pytest.mark.parametrize(
+    ("ours", "theirs"),
+    [
+        ("Fake Garcia, Jr.", "F. Garcia"),
+        ("Fake Garcia III", "F. Garcia"),
+        ("Fake Garcia, Ph.D.", "F. Garcia"),
+        ("Fake Garcia", "F. Garcia Jr."),
+        ("Garcia, Fake", "F. Garcia"),
+    ],
+)
+def test_endings_and_name_order_do_not_hide_an_award(api, db, ours, theirs):
+    api.awards = [fake_award(1, theirs), fake_award(2, "Other Person, Jr.")]
+    nsf.find_candidates(db, add_researcher(db, ours))
+    assert db.execute("SELECT outside_id, outside_name FROM name_matches").fetchall() == [
+        ("1", theirs)
+    ]
+
+
 def test_two_people_with_the_same_last_name_make_one_row(api, db):
     api.awards = [
         fake_award(1, "Lead Garcia", ["Second Garcia"]),
