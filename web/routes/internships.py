@@ -1,7 +1,7 @@
-"""Internship map: pages under /internships and data under /api/internships.
+"""Internship map routes, under /api/internships.
 
-Handlers open the connection themselves, not through a "yield" dependency.
-FastAPI finishes those after the answer is sent, so a page could hear "saved"
+Handlers open the connection themselves instead of using web.database.Database.
+FastAPI closes that one after the answer is sent, so a page could hear "saved"
 before the change was really saved.
 """
 
@@ -11,7 +11,6 @@ from urllib.parse import urlsplit
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
-from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from db.connection import connect
@@ -59,42 +58,7 @@ class CompanyForm(BaseModel):
     last_checked_on: Annotated[str, Field(max_length=50)]
 
 
-# Pages
-
-
-def _page(title: str, fragment: str, script: str) -> str:
-    # Imported here because web/layout.py is written in Phase 4.
-    from web.layout import render_page
-
-    return render_page(
-        title, f"internships/{fragment}", script=f"internships/{script}", active="/internships"
-    )
-
-
-@router.get("/internships", response_class=HTMLResponse)
-def list_page():
-    return _page("Find companies", "page.html", "list.js")
-
-
-@router.get("/internships/new", response_class=HTMLResponse)
-def new_page():
-    return _page("Add a company", "form.html", "form.js")
-
-
-@router.get("/internships/{company_id}", response_class=HTMLResponse)
-def company_page(company_id: Id):
-    return _page("Company", "company.html", "company.js")
-
-
-@router.get("/internships/{company_id}/edit", response_class=HTMLResponse)
-def edit_page(company_id: Id):
-    return _page("Edit a company", "form.html", "form.js")
-
-
-# Data
-
-
-@router.get("/api/internships/companies")
+@router.get("/companies")
 def companies(major_id: FilterId = None, topic_id: FilterId = None) -> dict:
     with connect() as conn:
         return {
@@ -104,7 +68,7 @@ def companies(major_id: FilterId = None, topic_id: FilterId = None) -> dict:
         }
 
 
-@router.get("/api/internships/companies/{company_id}")
+@router.get("/companies/{company_id}")
 def company(company_id: Id) -> dict:
     with connect() as conn:
         found = store.get_company(conn, company_id, date.today())
@@ -117,7 +81,7 @@ def company(company_id: Id) -> dict:
         }
 
 
-@router.get("/api/internships/topic-check")
+@router.get("/topic-check")
 def topic_check(typed: Annotated[str, Query(max_length=MAX_LIST_TEXT)] = "") -> dict:
     """Which typed topics match exactly, and suggestions for the others."""
     with connect() as conn:
@@ -141,21 +105,17 @@ def _save(form: CompanyForm, company_id: int | None) -> dict:
         raise HTTPException(404, "There is no company with this number.") from None
 
 
-@router.post(
-    "/api/internships/companies", status_code=201, dependencies=[Depends(only_from_this_app)]
-)
+@router.post("/companies", status_code=201, dependencies=[Depends(only_from_this_app)])
 def add_company(form: CompanyForm) -> dict:
     return _save(form, None)
 
 
-@router.post("/api/internships/companies/{company_id}", dependencies=[Depends(only_from_this_app)])
+@router.post("/companies/{company_id}", dependencies=[Depends(only_from_this_app)])
 def edit_company(company_id: Id, form: CompanyForm) -> dict:
     return _save(form, company_id)
 
 
-@router.post(
-    "/api/internships/companies/{company_id}/checked", dependencies=[Depends(only_from_this_app)]
-)
+@router.post("/companies/{company_id}/checked", dependencies=[Depends(only_from_this_app)])
 def checked_today(company_id: Id) -> dict:
     today = date.today()
     with connect() as conn:

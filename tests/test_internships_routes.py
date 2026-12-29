@@ -1,16 +1,17 @@
 """The web routes, in a small app of their own. Every company here is FAKE."""
 
-import importlib.util
+import re
 from datetime import date
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from web.routes.internships import router
+from web.app import STATIC_DIR
+from web.routes.internships import only_from_this_app, router
 
 app = FastAPI()
-app.include_router(router)
+app.include_router(router, prefix="/api/internships")
 ORIGIN = "http://localhost"
 client = TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN})
 COMPANIES = "/api/internships/companies"
@@ -88,8 +89,6 @@ def test_other_websites_cannot_change_anything(saved_db, headers, status):
 
 
 def test_every_changing_route_is_protected():
-    from web.routes.internships import only_from_this_app
-
     changing = [route for route in router.routes if route.methods - {"GET", "HEAD"}]
     assert len(changing) == 3
     for route in changing:
@@ -108,9 +107,15 @@ def test_filters_and_topic_check(saved_db):
     assert checked == {"matched": [], "unmatched": [{"typed": "Pottery", "suggestions": []}]}
 
 
-@pytest.mark.skipif(
-    importlib.util.find_spec("web.layout") is None, reason="web/layout.py comes with Phase 4"
-)
-def test_pages_open():
-    for page in ("", "/new", "/1", "/1/edit"):
-        assert "internships.css" in client.get(f"/internships{page}").text
+def test_pages_keep_scripts_in_their_own_files():
+    pages = list((STATIC_DIR / "internships").glob("*.html"))
+    assert len(pages) == 3
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        assert re.findall(r"<script[^>]*>(.*?)</script>", text) == [""]
+        assert "style=" not in text
+
+
+def test_scripts_never_build_html_from_text():
+    for script in (STATIC_DIR / "internships").glob("*.js"):
+        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML", script.read_text())

@@ -1,4 +1,4 @@
-import { el, getJSON, notice, postJSON } from "/static/shared.js";
+import { companyId, el, getData, notice, postData } from "./parts.js";
 
 const FIELDS = ["name", "majors", "topics", "job_page_url", "source_url", "last_checked_on"];
 // The checks on the server name the fields as the CSV does. Say it in plain words.
@@ -16,7 +16,7 @@ const topicCheck = document.querySelector("#topic-check");
 const save = document.querySelector("#save");
 const topics = form.elements.topics;
 // The company's number, or null on the page for adding one.
-const id = /^\/internships\/(\d+)\/edit$/.exec(location.pathname)?.[1] ?? null;
+const id = companyId();
 const address = "/api/internships/companies" + (id ? `/${id}` : "");
 
 function plainWords(problem) {
@@ -46,7 +46,7 @@ function unmatchedLine({ typed, suggestions }) {
   }
   return el("p", {}, `"${typed}" is not an exact match. Did you mean: `,
     suggestions.map((name) =>
-      el("button", { type: "button", class: "second", onclick: () => replaceTopic(typed, name) }, name)));
+      el("button", { type: "button", onclick: () => replaceTopic(typed, name) }, name)));
 }
 
 let newestCheck = 0;
@@ -56,7 +56,7 @@ async function checkTopics() {
   let parts;
   try {
     const wanted = new URLSearchParams({ typed: topics.value });
-    const { matched, unmatched } = await getJSON(`/api/internships/topic-check?${wanted}`);
+    const { matched, unmatched } = await getData(`/api/internships/topic-check?${wanted}`);
     parts = unmatched.map(unmatchedLine);
     if (matched.length) parts.unshift(el("p", {}, `Matches: ${matched.join("; ")}`));
   } catch (error) {
@@ -77,8 +77,8 @@ form.addEventListener("submit", async (event) => {
   save.disabled = true;
   message.replaceChildren();
   try {
-    const saved = await postJSON(address, Object.fromEntries(new FormData(form)));
-    location.assign(`/internships/${saved.id}`);
+    const saved = await postData(address, Object.fromEntries(new FormData(form)));
+    location.assign(`/internships/company.html?id=${saved.id}`);
   } catch (error) {
     showProblems(error.message);
     save.disabled = false;
@@ -88,10 +88,10 @@ form.addEventListener("submit", async (event) => {
 async function start() {
   if (!id) return;
   document.querySelector("#heading").textContent = "Edit a company";
-  document.querySelector("#back").href = `/internships/${id}`;
+  document.querySelector("#back").href = `/internships/company.html?id=${id}`;
   save.disabled = true;
   try {
-    const { company } = await getJSON(address);
+    const { company } = await getData(address);
     form.elements.name.value = company.name;
     for (const name of ["majors", "topics"]) form.elements[name].value = company[name].join("; ");
     form.elements.job_page_url.value = company.job_page_url;

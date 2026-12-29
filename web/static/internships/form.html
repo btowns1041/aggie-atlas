@@ -1,39 +1,59 @@
-<link rel="stylesheet" href="/static/internships/internships.css">
-<p><a id="back" href="/internships">Back</a></p>
-<h1 id="heading">Add a company</h1>
-<p>Type only what you read on the company's page or the career fair list.</p>
-<div id="message" role="alert" tabindex="-1"></div>
-<form id="company-form" class="card">
-  <p>
-    <label for="name">Company name</label>
-    <input id="name" name="name" type="text" required maxlength="200" autocomplete="off">
-  </p>
-  <p>
-    <label for="majors">Majors</label>
-    <input id="majors" name="majors" type="text" required autocomplete="off" aria-describedby="majors-help">
-    <span id="majors-help" class="quiet">Put ; between majors. Type "All majors" if it takes everyone.</span>
-  </p>
-  <p>
-    <label for="topics">Topics</label>
-    <input id="topics" name="topics" type="text" autocomplete="off" aria-describedby="topics-help">
-    <span id="topics-help" class="quiet">Put ; between topics. A topic leads to labs only when it has the
-    same name as a topic on a loaded A&amp;T paper.</span>
-  </p>
-  <div id="topic-check" role="status"></div>
-  <p>
-    <label for="job_page_url">The company's own job page</label>
-    <input id="job_page_url" name="job_page_url" type="text" inputmode="url" required
-           placeholder="https://" autocomplete="off">
-  </p>
-  <p>
-    <label for="source_url">Where this entry came from</label>
-    <input id="source_url" name="source_url" type="text" inputmode="url" required
-           placeholder="https://" autocomplete="off" aria-describedby="source-help">
-    <span id="source-help" class="quiet">The web address of the career fair list or page you read.</span>
-  </p>
-  <p>
-    <label for="last_checked_on">Date you last checked the job page</label>
-    <input id="last_checked_on" name="last_checked_on" type="date" required>
-  </p>
-  <button id="save">Save</button>
-</form>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Add a company | Aggie Atlas</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/internships/internships.css">
+    <script type="module" src="/internships/form.js"></script>
+  </head>
+  <body>
+    <nav aria-label="Main">
+      <a href="/">Research map</a>
+      <a href="/grants/">Grant finder</a>
+      <a href="/internships/" aria-current="page">Internship map</a>
+    </nav>
+    <main>
+      <p><a id="back" href="/internships/">Back</a></p>
+      <h1 id="heading">Add a company</h1>
+      <p>Type only what you read on the company's page or the career fair list.</p>
+      <div id="message" role="alert" tabindex="-1"></div>
+      <form id="company-form" class="card">
+        <p>
+          <label for="name">Company name</label>
+          <input id="name" name="name" type="text" required maxlength="200" autocomplete="off">
+        </p>
+        <p>
+          <label for="majors">Majors</label>
+          <input id="majors" name="majors" type="text" required autocomplete="off" aria-describedby="majors-help">
+          <span id="majors-help" class="quiet">Put ; between majors. Type "All majors" if it takes everyone.</span>
+        </p>
+        <p>
+          <label for="topics">Topics</label>
+          <input id="topics" name="topics" type="text" autocomplete="off" aria-describedby="topics-help">
+          <span id="topics-help" class="quiet">Put ; between topics. A topic leads to labs only when it has the
+          same name as a topic on a loaded A&amp;T paper.</span>
+        </p>
+        <div id="topic-check" role="status"></div>
+        <p>
+          <label for="job_page_url">The company's own job page</label>
+          <input id="job_page_url" name="job_page_url" type="text" inputmode="url" required
+                 placeholder="https://" autocomplete="off">
+        </p>
+        <p>
+          <label for="source_url">Where this entry came from</label>
+          <input id="source_url" name="source_url" type="text" inputmode="url" required
+                 placeholder="https://" autocomplete="off" aria-describedby="source-help">
+          <span id="source-help" class="quiet">The web address of the career fair list or page you read.</span>
+        </p>
+        <p>
+          <label for="last_checked_on">Date you last checked the job page</label>
+          <input id="last_checked_on" name="last_checked_on" type="date" required>
+        </p>
+        <button id="save" class="main">Save</button>
+      </form>
+    </main>
+    <footer><small>A student project, not an official NC A&amp;T site.</small></footer>
+  </body>
+</html>

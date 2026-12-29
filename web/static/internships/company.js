@@ -1,8 +1,9 @@
-import { el, getJSON, notice, outsideLink, postJSON, sourceLine } from "/static/shared.js";
-import { checkedLine, tagLine } from "./parts.js";
+import {
+  checkedLine, companyId, el, getData, notice, outsideLink, postData, sourceLine, tagLine,
+} from "./parts.js";
 
 const box = document.querySelector("#company");
-const id = location.pathname.split("/")[2];
+const id = companyId();
 const address = `/api/internships/companies/${id}`;
 
 function sharedTopic(topic) {
@@ -52,7 +53,7 @@ function show({ company, labs, stale_after_days: days }, message) {
     tagLine("Topics", company.topics),
     sourceLine(company.source),
     el("div", { class: "row" }, button,
-      el("a", { class: "button second", href: `/internships/${company.id}/edit` }, "Edit")),
+      el("a", { href: `/internships/form.html?id=${company.id}` }, "Edit")),
     status,
     el("h2", {}, "A&T labs that share a topic"),
     el("p", { class: "quiet" },
@@ -67,7 +68,7 @@ function show({ company, labs, stale_after_days: days }, message) {
 async function markChecked(button, status) {
   button.disabled = true;
   try {
-    await postJSON(`${address}/checked`, {});
+    await postData(`${address}/checked`, {});
   } catch (error) {
     status.replaceChildren(notice(`Not saved. ${error.message}`, "error"));
     button.disabled = false;
@@ -78,7 +79,7 @@ async function markChecked(button, status) {
 
 async function load(message) {
   try {
-    show(await getJSON(address), message);
+    show(await getData(address), message);
   } catch (error) {
     box.replaceChildren(notice(error.message, "error"));
   }

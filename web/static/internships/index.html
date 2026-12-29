@@ -5,16 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Internship map | Aggie Atlas</title>
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/internships/internships.css">
+    <script type="module" src="/internships/list.js"></script>
   </head>
   <body>
     <nav aria-label="Main">
       <a href="/">Research map</a>
       <a href="/grants/">Grant finder</a>
-      <a href="/internships/">Internship map</a>
+      <a href="/internships/" aria-current="page">Internship map</a>
     </nav>
     <main>
       <h1>Internship map</h1>
-      <p>Not built yet.</p>
+      <p>Companies typed in by hand from career fair lists. Being listed here does not mean
+      a company is hiring. Its own job page has the answer.</p>
+      <form id="filters" class="card filters" action="/internships/" method="get">
+        <div>
+          <label for="major">Major</label>
+          <select id="major" name="major_id"><option value="">Any major</option></select>
+        </div>
+        <div>
+          <label for="topic">Topic</label>
+          <select id="topic" name="topic_id"><option value="">Any topic</option></select>
+        </div>
+        <div class="row">
+          <button class="main">Filter</button>
+          <a href="/internships/">Clear</a>
+        </div>
+      </form>
+      <div class="row between">
+        <p id="count" role="status">Loading...</p>
+        <a href="/internships/form.html">Add a company</a>
+      </div>
+      <ul id="companies" class="plain"></ul>
     </main>
     <footer><small>A student project, not an official NC A&amp;T site.</small></footer>
   </body>
