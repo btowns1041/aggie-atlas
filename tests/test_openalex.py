@@ -146,13 +146,8 @@ def test_rerun_updates_evidence_but_keeps_a_persons_decision(db, api):
 @pytest.mark.parametrize(("name", "wide", "searched"), [
     ("Fake Person", False, "Fake Person"),
     ("Fake Person", True, "Person"),
-    ("Person, Fake", True, "Person"),
-    ("Fake Person, Jr.", True, "Person"),
-    ("Fake Person III", True, "Person"),
-    pytest.param(
-        "Fake Person PhD", True, "Person",
-        marks=pytest.mark.xfail(strict=True, reason="issue #7: PhD is read as the last name"),
-    ),
+    ("O'Fake-Pérson, Zoë", True, "O'Fake-Pérson"),
+    ("Fake Person PhD", True, "Person"),
     ("Fake,Person|x!:\"(*)", False, "Fake Person x"),
     ("Fake OR Person", False, "Fake or Person"),
     ("Zoë O'Fake-Name", False, "Zoë O'Fake-Name"),

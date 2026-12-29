@@ -22,6 +22,7 @@ from psycopg.types.json import Jsonb
 
 from db.connection import ENV_FILE, connect
 from loaders.fetch import Fetched, FetchError, fetch_json
+from loaders.names import read_name
 from loaders.sources import save_source
 
 API = "https://api.openalex.org"
@@ -34,7 +35,6 @@ SEARCH_COST = 0.001
 LIST_COST = 0.0001
 RUN_LIMIT = 0.05
 
-NAME_ENDINGS = {"jr", "sr", "ii", "iii", "iv"}
 REVIEW = ".venv/bin/python -m loaders.review"
 
 
@@ -101,7 +101,7 @@ def find_candidates(
     Nothing is judged here. The score stays empty and a person decides.
     """
     name = _researcher_name(conn, researcher_id)
-    text = _search_text(_last_name(name) if wide else name)
+    text = _search_text(read_name(name).last if wide else name)
     if not text:
         raise LoaderError(f"Researcher {researcher_id} has no name that can be searched.")
     authors, total = _fetch_all(
@@ -262,14 +262,6 @@ def _search_text(name: str) -> str:
     text = re.sub(r"[^\w.'’-]|_", " ", unicodedata.normalize("NFC", name))
     words = [word for word in text.split() if any(letter.isalnum() for letter in word)]
     return " ".join(word.lower() if word in {"AND", "OR", "NOT"} else word for word in words)
-
-
-def _last_name(name: str) -> str:
-    """Handles "Fake Person", "Person, Fake" and "Fake Person, Jr."."""
-    words = name.split(",")[0].split()
-    while len(words) > 1 and words[-1].strip(".").lower() in NAME_ENDINGS:
-        words.pop()
-    return words[-1] if words else ""
 
 
 def _short_id(address: str) -> str:
