@@ -47,6 +47,9 @@ export function ratingButtons({ testerType, query, resultType, resultId }) {
           }),
         });
         message.textContent = "Saved. Thank you.";
+        // The buttons are off now, so keep the keyboard's place here.
+        message.tabIndex = -1;
+        message.focus();
       } catch (error) {
         message.textContent = `Not saved. ${error.message}`;
         buttons.forEach((item) => { item.disabled = false; });
