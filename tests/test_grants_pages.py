@@ -1,5 +1,6 @@
 """The grant pages and their data. All grants here are FAKE."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from grants.matching import GrantMatch
 from loaders.sources import save_source
+from tests.fake_research import add_fake_research
 from web.app import app
 from web.database import get_db
 from web.routes import grants as module
@@ -182,6 +184,20 @@ def test_matches_show_real_reasons_and_only_open_grants(
     assert answer["matches"][0]["closes_on"] == TODAY.isoformat()
     assert [r["title"] for r in answer["matches"][0]["reasons"]] == ["FAKE paper by them"]
     assert answer["without_reason"] == 1
+
+
+def test_reasons_keep_the_order_of_the_matcher(client, db, monkeypatch, add_grant):
+    ids = add_fake_research(db)
+    found = GrantMatch(add_grant("open"), 1.0, (ids["attack"], ids["drones"]), (ids["grant"],))
+    for papers in (found.paper_ids, found.paper_ids[::-1]):
+        match = replace(found, paper_ids=papers)
+        monkeypatch.setattr(module, "match_grants", lambda *args, match=match: [match])
+        answer = client.get("/api/grants/matches", params={"researcher_id": ids["ada"]}).json()
+        reasons = answer["matches"][0]["reasons"]
+        kinds_and_pages = [(r["kind"], r["source"]["url"].rsplit("/")[-1]) for r in reasons]
+        pages = {ids["drones"]: "paper-drones", ids["attack"]: "paper-attack"}
+        assert kinds_and_pages == [*(("paper", pages[i]) for i in papers), ("grant", "grant")]
+        assert set(reasons[0]) == {"kind", "title", "source"}
 
 
 def test_matches_for_an_unknown_professor(client):

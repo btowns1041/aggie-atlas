@@ -1,16 +1,19 @@
-"""Turn the records behind a search result into a reason a person can check.
+"""Turn the records behind a match into a reason a person can check.
 
-The search says which papers and grants made a professor fit. This code looks
-them up again and keeps only the ones really linked to that professor, so a
-mistake in the search cannot show somebody else's paper as the reason. It adds
-no words of its own about what the work means.
+The search and the grant matcher say which papers and grants made a professor
+fit. This code looks them up again and keeps only the ones confirmed as that
+professor's, so a mistake in the matching cannot show somebody else's paper as
+the reason. It adds no words of its own about what the work means.
 """
 
-from collections.abc import Sequence
+import logging
+from collections.abc import Iterable, Sequence
+from typing import Protocol
 
 import psycopg
 from psycopg.rows import dict_row
 
+log = logging.getLogger(__name__)
 SOURCE = "json_build_object('url', s.url, 'name', s.name, 'fetched_at', s.fetched_at) AS source"
 
 
@@ -47,23 +50,31 @@ def linked_grants(
         ).fetchall()
 
 
-def build_reason(
-    conn: psycopg.Connection,
-    researcher_id: int,
-    paper_ids: Sequence[int],
-    grant_ids: Sequence[int],
-) -> dict | None:
-    """The papers and grants behind one result, in the order the search gave them.
+class Match(Protocol):
+    """What the search and the grant matcher both return: the records behind it."""
 
-    None if none of them belong to this researcher, because then there is no
-    reason to show.
+    paper_ids: Sequence[int]
+    grant_ids: Sequence[int]
+
+
+def with_reasons[M: Match](
+    conn: psycopg.Connection, matches: Iterable[tuple[int, M]]
+) -> tuple[list[tuple[M, dict]], int]:
+    """Pair each match with its reason, and count the matches that have none.
+
+    `matches` holds (researcher id, match) pairs. Every match a page shows needs
+    a reason a person can check, so one without a reason is left out. The matches,
+    and the "papers" and "grants" in each reason, stay in the order given.
     """
-    papers = linked_papers(conn, researcher_id, paper_ids)
-    grants = linked_grants(conn, researcher_id, grant_ids)
-    if not papers and not grants:
-        return None
-    paper_order, grant_order = list(paper_ids), list(grant_ids)
-    return {
-        "papers": sorted(papers, key=lambda paper: paper_order.index(paper["id"])),
-        "grants": sorted(grants, key=lambda grant: grant_order.index(grant["id"])),
-    }
+    explained, without_reason = [], 0
+    for researcher_id, match in matches:
+        papers = linked_papers(conn, researcher_id, match.paper_ids)
+        grants = linked_grants(conn, researcher_id, match.grant_ids)
+        if not papers and not grants:
+            log.warning("A match for researcher %s has no paper or grant to show", researcher_id)
+            without_reason += 1
+            continue
+        papers.sort(key=lambda paper: match.paper_ids.index(paper["id"]))
+        grants.sort(key=lambda grant: match.grant_ids.index(grant["id"]))
+        explained.append((match, {"papers": papers, "grants": grants}))
+    return explained, without_reason
