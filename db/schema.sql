@@ -60,7 +60,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS name_matches_one_openalex_owner_idx
 CREATE TABLE IF NOT EXISTS match_labels (
     id            integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name_match_id integer NOT NULL UNIQUE REFERENCES name_matches (id) ON DELETE CASCADE,
-    label         text NOT NULL CHECK (label IN ('same', 'different')),
+    label         text NOT NULL CHECK (label IN ('same', 'different', 'unsure')),
+    labeled_by    text NOT NULL CHECK (labeled_by <> ''),
     -- Pairs set aside for the final measurement, never used for tuning.
     set_aside     boolean NOT NULL DEFAULT false,
     labeled_at    timestamptz NOT NULL DEFAULT now()
