@@ -1,20 +1,20 @@
-import { element, getJson, link, ratingButtons } from "/common.js";
-import { box, grantCard, notice, showDate, sourceLine } from "/grants/shared.js";
+import { el, getJson, notice, ratingButtons, sourceLine } from "/common.js";
+import { grantCard } from "/grants/shared.js";
 
 const select = document.getElementById("researcher");
 const results = document.getElementById("results");
 let newest = 0;
 
 function reason({ kind, title, source }) {
-  return box("li", "", kind === "paper" ? "Paper: " : "Past grant: ", link(source.url, title),
-    element("span", ` (${source.name}, fetched ${showDate(source.fetched_at)})`, "quiet"));
+  return el("li", {}, kind === "paper" ? "Paper: " : "Past grant: ", el("strong", {}, title),
+    sourceLine(source));
 }
 
 function matchCard(grant) {
   const card = grantCard(grant);
   card.append(
-    element("h3", "Why it may fit"),
-    box("ul", "", ...grant.reasons.map(reason)),
+    el("h3", {}, "Why it may fit"),
+    el("ul", {}, ...grant.reasons.map(reason)),
     sourceLine(grant.source),
     ratingButtons({ testerType: "professor", query: "grant match",
       resultType: "Opportunity", resultId: grant.id }),
@@ -51,9 +51,7 @@ select.addEventListener("change", showMatches);
 try {
   const people = await getJson("/api/grants/researchers");
   for (const person of people) {
-    const option = element("option", `${person.name} (${person.department})`);
-    option.value = person.id;
-    select.append(option);
+    select.append(el("option", { value: person.id }, `${person.name} (${person.department})`));
   }
   if (!people.length) results.replaceChildren(notice("No professors are loaded yet."));
 } catch (error) {
