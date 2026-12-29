@@ -29,6 +29,8 @@ Rules:
   papers marked wrong. A page can show every row. A rejected match loses its rows.
 - `result_ratings.query` is what was searched for. For grant matches, write
   `grant match`. Never put a person's name in it.
+- An open grant is one with `still_listed` true and no deadline in the past. The
+  loader sets `still_listed` to false when Grants.gov drops a grant.
 - `topics` is shared. Add one with `INSERT ... ON CONFLICT (name) DO NOTHING`.
 
 `name_matches.evidence` for each system. A missing value is `null` or `[]`:
@@ -50,16 +52,18 @@ A phase edits only its own files. Put tests in `tests/test_<file>.py`.
 
 | Phase | Owns |
 |---|---|
-| 3 | `name_matching/`, `labeling/`, `loaders/department.py` |
-| 4 | `search/`, `backend/graph.py`, `backend/reasons.py`, `backend/routes/research.py`, `frontend/index.html`, `frontend/research*` |
-| 5 | `grant_matching/`, `loaders/grants_gov.py`, `backend/routes/grants.py`, `frontend/grants*` |
-| 6 | `companies/`, `backend/routes/companies.py`, `frontend/companies*` |
+| 2 | `db/`, `ontology/`, `loaders/`, `requirements.txt`, `ruff.toml`, CI, `docs/PLAN.md`, this file |
+| 3 | `matching/`, `labeling/` |
+| 4 | `search/`, `web/` (the app, shared layout and CSS), except the parts below |
+| 5 | `grants/`, `web/routes/grants.py`, `web/static/grants/` |
+| 6 | `internships/`, `web/routes/internships.py`, `web/static/internships/` |
 
-Shared, so change these only in a small commit of their own and tell the other
-phases: `db/`, `ontology/`, `loaders/fetch.py`, `loaders/sources.py`,
-`backend/app.py`, `backend/database.py`, `backend/routes/ratings.py`,
-`frontend/common.js`, `frontend/style.css`, `tests/conftest.py`,
-`requirements.txt`, this file.
+Need a change in another phase's file? Ask that phase.
+
+Each `web/routes/<name>.py` exports a FastAPI `router`. `web/app.py` already
+includes all of them, under `/api/research`, `/api/grants`, `/api/internships` and
+`/api/ratings`, and serves `web/static/`. So `web/static/grants/index.html` opens
+at `/grants/`.
 
 ## Shared code
 
@@ -68,16 +72,32 @@ phases: `db/`, `ontology/`, `loaders/fetch.py`, `loaders/sources.py`,
 | `loaders.fetch.fetch_json(api, url, params, body=, secret_params=, clean=, refresh=)` | every API call. Saves each answer once under `data/<api>/` and removes emails |
 | `loaders.sources.save_source(conn, url, name, fetched_at, license)` | returns a `source_id` |
 | `ontology.loader.load_ontology()` | types, labels and tables |
-| `backend.database.Database` | a route argument that is a database connection |
-| `frontend/common.js` | `element`, `link`, `getJson`, `ratingButtons`. Never put outside text in `innerHTML` |
+| `web.database.Database` | a route argument that is a database connection |
+| `web/static/common.js` | `element`, `link`, `getJson`, `ratingButtons`. Never put outside text in `innerHTML` |
+
+People and outside records, for phase 3:
+
+```text
+loaders.add_researcher.add_researcher(conn, name: str, department: str,
+    source_url: str, fetched_at: datetime, profile_url: str | None = None,
+    source_name: str = ...) -> int
+  safe to run twice, returns the researcher id
+loaders.openalex.find_candidates(conn, researcher_id: int, wide=False, refresh=False)
+  wide=True looks for everyone at A&T with the same last name
+loaders.openalex.fetch_author_papers(author_id: str, limit: int = 5) -> list[dict]
+  title, year and url of a few papers, before a match is confirmed. Saves
+  nothing in the database
+loaders.nsf.find_candidates(conn, researcher_id: int, refresh=False)
+  every A&T award with an investigator who has the same last name
+```
 
 A loader function takes `conn` and does not commit. The command line part opens
 the connection, which commits at the end if nothing failed.
 
 ## Tests
 
-`TEST_DATABASE_URL` in `.env` names the test database. Give each worktree its own
-name, such as `aggie_atlas_test_phase3`. It is created on the first run. Use the
+`TEST_DATABASE_URL` in `.env` names the test database. Use `aggie_atlas_test_p2` to
+`aggie_atlas_test_p6`, one for each phase. It is created on the first run. Use the
 `db` fixture, or `saved_db` when the code opens its own connection. The internet
 is blocked. Label made-up data FAKE.
 
@@ -89,9 +109,9 @@ it catches that error, and never show made-up scores.
 
 | Phase | File | Function | Returns |
 |---|---|---|---|
-| 3 | `name_matching/scoring.py` | `score_name_match(person: Person, record: OutsideRecord)` | `float`, from 0 to 1 |
+| 3 | `matching/scoring.py` | `score_name_match(person: Person, record: OutsideRecord)` | `float`, from 0 to 1 |
 | 4 | `search/ranking.py` | `rank_researchers(conn, query: str, limit: int = 5)` | `list[RankedResearcher]`, best first |
-| 5 | `grant_matching/matching.py` | `match_grants(conn, researcher_id: int, open_opportunity_ids: Sequence[int], limit: int = 10)` | `list[GrantMatch]`, best first |
+| 5 | `grants/matching.py` | `match_grants(conn, researcher_id: int, open_opportunity_ids: Sequence[int], limit: int = 10)` | `list[GrantMatch]`, best first |
 
 - `Person`: `name: str`, `department: str`
 - `OutsideRecord`: `system: str`, `name: str`, `evidence: dict` (above)
