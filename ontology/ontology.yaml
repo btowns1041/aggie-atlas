@@ -95,6 +95,7 @@ object_types:
       closes_on: { type: date, label: Deadline, required: false }
       award_floor: { type: integer, label: Smallest award, unit: USD, required: false }
       award_ceiling: { type: integer, label: Largest award, unit: USD, required: false }
+      still_listed: { type: boolean, label: Still on Grants.gov }
       source_id: { type: integer, label: Source ID }
 
   Company:

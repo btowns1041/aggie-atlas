@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from backend.app import app
+from web.app import app
 
 client = TestClient(app)
 RATING = {
@@ -10,7 +10,7 @@ RATING = {
 
 
 def test_pages_open():
-    for page in ("/", "/grants.html", "/companies.html", "/common.js", "/style.css"):
+    for page in ("/", "/grants/", "/internships/", "/common.js", "/style.css"):
         assert client.get(page).status_code == 200
 
 
