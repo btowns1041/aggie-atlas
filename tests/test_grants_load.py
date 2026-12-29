@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from grants import load as module
+from grants.client import GrantsGovError
 from grants.load import load
 from grants.parse import eligibility_summary
 from loaders.fetch import Fetched, FetchError
@@ -107,6 +108,25 @@ def test_an_unlisted_grant_is_hidden_and_comes_back_if_listed_again(db, site):
 def test_a_small_try_does_not_hide_grants_it_did_not_load(db, site):
     load(db, now=NOW)
     assert load(db, limit=1, now=NOW).unlisted == 0
+
+
+def test_a_failed_or_partial_list_hides_nothing(db, site, monkeypatch):
+    load(db, now=NOW)
+    for error in (FetchError("FAKE outage"), GrantsGovError("Expected 2 grants but got 1")):
+        def fails(now, refresh, error=error):
+            raise error
+
+        monkeypatch.setattr(module, "list_open", fails)
+        with pytest.raises(type(error)):
+            load(db, now=NOW)
+    assert rows(db, "still_listed") == [(True,), (True,)]
+
+
+def test_a_grant_whose_details_fail_stays_listed(db, site):
+    load(db, now=NOW)
+    site.details = {"1": FetchError("FAKE outage")}
+    assert load(db, now=NOW).unlisted == 0
+    assert rows(db, "still_listed") == [(True,), (True,)]
 
 
 def test_changed_deadline_means_details_are_out_of_date():
