@@ -23,3 +23,14 @@ def test_a_rating_is_saved(saved_db):
 def test_a_rating_cannot_carry_a_name(saved_db):
     assert client.post("/api/ratings", json={**RATING, "name": "Fake"}).status_code == 422
     assert client.post("/api/ratings", json={**RATING, "query": "  "}).status_code == 422
+
+
+def test_every_answer_blocks_scripts_from_elsewhere():
+    for address in ("/", "/api/ratings"):
+        policy = client.get(address).headers["Content-Security-Policy"]
+        assert "script-src 'self'" in policy
+        assert "unsafe-inline" not in policy
+
+
+def test_other_host_names_are_refused():
+    assert client.get("/", headers={"Host": "evil.example"}).status_code == 400

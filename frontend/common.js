@@ -20,7 +20,11 @@ export function link(url, text) {
 
 export async function getJson(url, options) {
   const response = await fetch(url, options);
-  if (!response.ok) throw new Error(`The server answered with error ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(`The server answered with error ${response.status}`);
+    error.status = response.status; // so a page can tell "not found" from a crash
+    throw error;
+  }
   return response.json();
 }
 
