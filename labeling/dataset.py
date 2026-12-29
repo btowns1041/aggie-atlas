@@ -1,8 +1,8 @@
 """Hand the labeled pairs to the name matching code, one group at a time.
 
-    with connect() as conn:
-        pairs = load_labeled_pairs(conn, "train")  # look at these as often as you like
-        pairs = load_labeled_pairs(conn, "test")   # only for the final measurement
+with connect() as conn:
+    pairs = load_labeled_pairs(conn, "train")  # look at these as often as you like
+    pairs = load_labeled_pairs(conn, "test")   # only for the final measurement
 """
 
 from dataclasses import dataclass
