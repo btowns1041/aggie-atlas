@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from psycopg.types.json import Jsonb
 
+from loaders.matches import decide, link_papers
 from loaders.sources import save_source
 
 
@@ -19,30 +20,27 @@ def add_person(db, name="FAKE Person"):
     ).fetchone()[0]
 
 
-def add_match(db, person, outside_id="A1", system="openalex", name="F. Person", evidence=None):
-    return db.execute(
+def add_match(db, person, outside_id="A1", system="openalex", name="F. Person", evidence=None,
+              status="suggested"):
+    match = db.execute(
         "INSERT INTO name_matches (researcher_id, outside_system, outside_id, outside_name,"
         " evidence, source_id) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
         (person, system, outside_id, name, Jsonb(evidence or {}), add_source(db, outside_id)),
     ).fetchone()[0]
+    if status != "suggested":
+        decide(db, [match], status)
+    return match
 
 
-def add_paper(db, person, match, openalex_id="W1", title="FAKE paper"):
+def add_paper(db, match, openalex_id="W1", title="FAKE paper"):
+    """Add a paper this match lists. It is linked only if the match is confirmed."""
     paper = db.execute(
         "INSERT INTO papers (openalex_id, title, year, source_id) VALUES (%s, %s, 2020, %s)"
         " RETURNING id",
         (openalex_id, title, add_source(db, openalex_id)),
     ).fetchone()[0]
-    link_paper(db, person, match, paper)
+    link_papers(db, match, {paper: ("F. Person", "FAKE University")})
     return paper
-
-
-def link_paper(db, person, match, paper):
-    db.execute(
-        "INSERT INTO researcher_papers (researcher_id, paper_id, name_match_id, name_on_paper,"
-        " school_on_paper) VALUES (%s, %s, %s, 'F. Person', 'FAKE University')",
-        (person, paper, match),
-    )
 
 
 def add_grant(db, person, match, number="1"):

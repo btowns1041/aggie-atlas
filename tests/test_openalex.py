@@ -264,7 +264,6 @@ def test_a_second_confirmed_record_keeps_the_first_link(db, api):
     assert links == [(first, "F. Person")]
 
 
-@pytest.mark.xfail(strict=True, reason="issue #8: the shared paper loses its link")
 @pytest.mark.parametrize("status", ["rejected", "suggested"])
 def test_a_shared_paper_stays_linked_through_the_other_record(db, api, status):
     api.records = [fake_work(1)]

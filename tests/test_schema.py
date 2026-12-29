@@ -7,12 +7,16 @@ import psycopg
 import pytest
 
 from db.create_tables import create_tables
+from loaders.matches import decide
 from loaders.sources import save_source
 from ontology.loader import load_ontology
+from tests.fake_matches import add_match, add_paper, add_person
 
 ONTOLOGY = load_ontology()
 # Never shown to users, so left out of the ontology on purpose.
-HIDDEN_TABLES = {"name_matches", "match_labels", "paper_checks", "result_ratings"}
+HIDDEN_TABLES = {
+    "name_matches", "match_labels", "match_papers", "paper_checks", "result_ratings"
+}
 SQL_TYPES = {
     "string": {"text"},
     "enum": {"text"},
@@ -108,6 +112,19 @@ def test_create_tables_is_safe_to_run_again(db):
     before = read_columns(db)
     create_tables(db)
     assert read_columns(db) == before
+
+
+def test_an_older_database_keeps_its_links(db):
+    """Before match_papers existed, a link was the only record of its support."""
+    person = add_person(db)
+    match = add_match(db, person, status="confirmed")
+    paper = add_paper(db, match)
+    db.execute("DROP TABLE match_papers")
+    create_tables(db)
+    create_tables(db)
+    assert decide(db, [match], "confirmed").papers_removed == 0
+    linked = db.execute("SELECT paper_id, name_on_paper FROM researcher_papers").fetchall()
+    assert linked == [(paper, "F. Person")]
 
 
 # Rules that the database itself must enforce

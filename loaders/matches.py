@@ -4,6 +4,7 @@ A person confirms or rejects each match. Functions take a connection, return
 plain data and do not commit.
 """
 
+import functools
 from dataclasses import dataclass
 
 import psycopg
@@ -14,11 +15,55 @@ class MatchError(Exception):
     """Something the person can fix, such as a wrong id."""
 
 
+# The papers each researcher should be linked to: listed by a confirmed record,
+# and not marked wrong. When two records list a paper, the older match counts.
+_PAPERS_THAT_BELONG = """
+    SELECT DISTINCT ON (m.researcher_id, mp.paper_id)
+        m.researcher_id, mp.paper_id, m.id AS name_match_id, mp.name_on_paper, mp.school_on_paper
+    FROM match_papers mp JOIN name_matches m ON m.id = mp.name_match_id
+    WHERE m.researcher_id = ANY(%(people)s) AND m.status = 'confirmed'
+    AND NOT EXISTS (
+        SELECT 1 FROM paper_checks c WHERE c.researcher_id = m.researcher_id
+        AND c.paper_id = mp.paper_id AND c.verdict = 'wrong'
+    )
+    ORDER BY m.researcher_id, mp.paper_id, m.id
+"""
+
+
 @dataclass(frozen=True)
 class Decision:
     matches: list[dict]  # id, system, outside_name, researcher_id, researcher
     papers_removed: int
     grants_removed: int
+
+
+@dataclass(frozen=True)
+class PaperLinks:
+    """What happened to the papers one record lists."""
+
+    linked: int
+    marked_wrong: int
+    other_record: int  # linked, but through an older confirmed match
+
+
+def _one_change_at_a_time(change):
+    """Run a change completely or not at all, after any other one has finished.
+
+    Without the lock, a load running at the same time could link papers of a
+    match that is being rejected. Reading is never blocked. The lock ends when
+    the caller commits.
+    """
+
+    @functools.wraps(change)
+    def run(conn: psycopg.Connection, *args, **kwargs):
+        # Starts the caller's transaction if there is none yet. Without it, the
+        # block below would be the whole transaction, and would commit.
+        conn.execute("SELECT 1")
+        with conn.transaction():
+            conn.execute("LOCK TABLE researcher_papers IN SHARE ROW EXCLUSIVE MODE")
+            return change(conn, *args, **kwargs)
+
+    return run
 
 
 def get_researcher(conn: psycopg.Connection, researcher_id: int) -> dict:
@@ -52,10 +97,11 @@ def list_matches(
     ).fetchall()
 
 
+@_one_change_at_a_time
 def decide(conn: psycopg.Connection, match_ids: list[int], status: str) -> Decision:
     """Save a person's decision. Changes nothing if any id is wrong.
 
-    Papers and grants stay linked only while their match is confirmed.
+    Papers and grants stay linked only while a confirmed match supports them.
     """
     ids = sorted(set(match_ids))
     matches = conn.cursor(row_factory=dict_row).execute(
@@ -75,11 +121,63 @@ def decide(conn: psycopg.Connection, match_ids: list[int], status: str) -> Decis
         " WHERE id = ANY(%(ids)s) AND status <> %(status)s",
         {"status": status, "ids": ids},
     )
+    papers_removed = _update_paper_links(conn, [match["researcher_id"] for match in matches])
     if status == "confirmed":
-        return Decision(matches, 0, 0)
-    papers = conn.execute("DELETE FROM researcher_papers WHERE name_match_id = ANY(%s)", (ids,))
+        return Decision(matches, papers_removed, 0)
     grants = conn.execute("DELETE FROM researcher_grants WHERE name_match_id = ANY(%s)", (ids,))
-    return Decision(matches, papers.rowcount, grants.rowcount)
+    return Decision(matches, papers_removed, grants.rowcount)
+
+
+@_one_change_at_a_time
+def link_papers(
+    conn: psycopg.Connection, match_id: int, papers: dict[int, tuple[str | None, str | None]]
+) -> PaperLinks:
+    """Save which papers a record lists, and link the ones that belong.
+
+    papers is {paper id: (name on the paper, school on the paper)}. Papers of a
+    match that is not confirmed are remembered but not linked.
+    """
+    conn.cursor().executemany(
+        "INSERT INTO match_papers (name_match_id, paper_id, name_on_paper, school_on_paper)"
+        " VALUES (%s, %s, %s, %s) ON CONFLICT (name_match_id, paper_id) DO UPDATE SET"
+        " name_on_paper = EXCLUDED.name_on_paper, school_on_paper = EXCLUDED.school_on_paper",
+        [(match_id, paper_id, name, school) for paper_id, (name, school) in papers.items()],
+    )
+    researcher_id = conn.execute(
+        "SELECT researcher_id FROM name_matches WHERE id = %s", (match_id,)
+    ).fetchone()[0]
+    _update_paper_links(conn, [researcher_id])
+    counts = conn.execute(
+        "SELECT count(*) FILTER (WHERE l.name_match_id = %(match)s),"
+        " count(*) FILTER (WHERE c.verdict = 'wrong'),"
+        " count(*) FILTER (WHERE l.name_match_id <> %(match)s)"
+        " FROM unnest(%(papers)s::integer[]) AS p (id)"
+        " LEFT JOIN researcher_papers l ON l.paper_id = p.id AND l.researcher_id = %(person)s"
+        " LEFT JOIN paper_checks c ON c.paper_id = p.id AND c.researcher_id = %(person)s",
+        {"match": match_id, "papers": list(papers), "person": researcher_id},
+    ).fetchone()
+    return PaperLinks(*counts)
+
+
+def _update_paper_links(conn: psycopg.Connection, researcher_ids: list[int]) -> int:
+    """Make the links match what belongs now. Returns how many were removed."""
+    people = {"people": researcher_ids}
+    removed = conn.execute(
+        "DELETE FROM researcher_papers l WHERE l.researcher_id = ANY(%(people)s)"
+        f" AND NOT EXISTS (SELECT 1 FROM ({_PAPERS_THAT_BELONG}) b"
+        "  WHERE b.researcher_id = l.researcher_id AND b.paper_id = l.paper_id)",
+        people,
+    )
+    conn.execute(
+        "INSERT INTO researcher_papers"
+        " (researcher_id, paper_id, name_match_id, name_on_paper, school_on_paper)"
+        f" {_PAPERS_THAT_BELONG}"
+        " ON CONFLICT (researcher_id, paper_id) DO UPDATE SET"
+        " name_match_id = EXCLUDED.name_match_id, name_on_paper = EXCLUDED.name_on_paper,"
+        " school_on_paper = EXCLUDED.school_on_paper",
+        people,
+    )
+    return removed.rowcount
 
 
 def _refuse_missing(kind: str, wanted: list[int], found: list[int]) -> None:
@@ -116,17 +214,6 @@ def _refuse_second_owner(conn: psycopg.Connection, ids: list[int]) -> None:
     )
 
 
-def researchers_to_reload(conn: psycopg.Connection, researcher_ids: list[int]) -> list[int]:
-    """Those with another confirmed OpenAlex author. If both authors had the same
-    paper, removing one author also removed that paper, so load again."""
-    rows = conn.execute(
-        "SELECT DISTINCT researcher_id FROM name_matches WHERE researcher_id = ANY(%s)"
-        " AND outside_system = 'openalex' AND status = 'confirmed' ORDER BY researcher_id",
-        (researcher_ids,),
-    )
-    return [row[0] for row in rows]
-
-
 def list_papers(conn: psycopg.Connection, researcher_id: int, show_all: bool = False) -> list[dict]:
     """Papers not checked yet, or with show_all, every paper linked or checked."""
     return conn.cursor(row_factory=dict_row).execute(
@@ -143,6 +230,7 @@ def list_papers(conn: psycopg.Connection, researcher_id: int, show_all: bool = F
     ).fetchall()
 
 
+@_one_change_at_a_time
 def check_papers(
     conn: psycopg.Connection,
     researcher_id: int,
@@ -150,7 +238,8 @@ def check_papers(
     verdict: str,
     note: str | None = None,
 ) -> list[int]:
-    """Save "correct" or "wrong" for papers. "wrong" also removes the link.
+    """Save "correct" or "wrong" for papers. "wrong" also removes the link, and
+    "correct" brings it back if a confirmed match still lists the paper.
 
     Returns the papers that are not linked to the researcher afterwards.
     """
@@ -167,11 +256,7 @@ def check_papers(
         " THEN COALESCE(EXCLUDED.note, paper_checks.note) ELSE EXCLUDED.note END",
         (researcher_id, ids, verdict, (note or "").strip() or None),
     )
-    if verdict == "wrong":
-        conn.execute(
-            "DELETE FROM researcher_papers WHERE researcher_id = %s AND paper_id = ANY(%s)",
-            (researcher_id, ids),
-        )
+    _update_paper_links(conn, [researcher_id])
     linked = conn.execute(
         "SELECT paper_id FROM researcher_papers WHERE researcher_id = %s AND paper_id = ANY(%s)",
         (researcher_id, ids),

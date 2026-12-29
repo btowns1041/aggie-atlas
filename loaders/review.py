@@ -24,7 +24,6 @@ from loaders.matches import (
     list_grants,
     list_matches,
     list_papers,
-    researchers_to_reload,
 )
 
 RUN = ".venv/bin/python -m"
@@ -131,7 +130,7 @@ def show_matches(matches: list[dict], status: str) -> None:
     say(f"  {RUN} loaders.review undo ID")
 
 
-def show_decision(conn: psycopg.Connection, decision: Decision, status: str) -> None:
+def show_decision(decision: Decision, status: str) -> None:
     for match in decision.matches:
         say(
             f"Match {match['id']} is now {status}: {match['outside_name']} ({match['system']})"
@@ -146,12 +145,6 @@ def show_decision(conn: psycopg.Connection, decision: Decision, status: str) -> 
             say(f"  {RUN} loaders.{system} {records} --researcher {researcher_id}")
         return
     say(f"Links removed. Papers: {decision.papers_removed}. Grants: {decision.grants_removed}.")
-    if decision.papers_removed:
-        ids = [match["researcher_id"] for match in decision.matches]
-        for researcher_id in researchers_to_reload(conn, ids):
-            say(f"Researcher {researcher_id} has another confirmed OpenAlex author.")
-            say("Load again, in case both had the same paper:")
-            say(f"  {RUN} loaders.openalex papers --researcher {researcher_id}")
 
 
 def show_papers(researcher: dict, papers: list[dict], show_all: bool) -> None:
@@ -245,7 +238,7 @@ def _run(conn: psycopg.Connection, args: argparse.Namespace) -> None:
         show_matches(list_matches(conn, args.researcher, args.status, args.system), args.status)
     elif args.command in statuses:
         status = statuses[args.command]
-        show_decision(conn, decide(conn, args.ids, status), status)
+        show_decision(decide(conn, args.ids, status), status)
     elif args.command == "papers":
         researcher = get_researcher(conn, args.researcher)
         show_papers(researcher, list_papers(conn, args.researcher, args.all), args.all)
@@ -259,8 +252,8 @@ def _run(conn: psycopg.Connection, args: argparse.Namespace) -> None:
         if verdict == "wrong":
             say("They are no longer linked to this researcher.")
         elif unlinked:
-            say(f"Not linked yet: {', '.join(str(item) for item in unlinked)}.")
-            say("To bring the link back, run:")
+            say(f"Not linked: {', '.join(str(item) for item in unlinked)}.")
+            say("No confirmed match lists them. If one should, load its papers again:")
             say(f"  {RUN} loaders.openalex papers --researcher {args.researcher}")
 
 

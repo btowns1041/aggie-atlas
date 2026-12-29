@@ -22,6 +22,7 @@ from psycopg.types.json import Jsonb
 
 from db.connection import ENV_FILE, connect
 from loaders.fetch import Fetched, FetchError, fetch_json
+from loaders.matches import link_papers
 from loaders.names import read_name
 from loaders.sources import save_source
 
@@ -167,13 +168,6 @@ def _load_papers_for(
         " AND outside_system = 'openalex' AND status = 'confirmed' ORDER BY id",
         (researcher_id,),
     ).fetchall()
-    wrong = {
-        row[0]
-        for row in conn.execute(
-            "SELECT paper_id FROM paper_checks WHERE researcher_id = %s AND verdict = 'wrong'",
-            (researcher_id,),
-        )
-    }
     summary.confirmed = len(matches)
     for match_id, author_id in matches:
         works, total = _fetch_all(
@@ -181,21 +175,19 @@ def _load_papers_for(
         )
         summary.loaded += len(works)
         summary.total += total
+        papers = {}
         for work, fetched_at in works:
             if not _title(work):
                 summary.no_title += 1
                 continue
-            paper_id = _save_paper(conn, work, fetched_at)
-            if paper_id in wrong:
-                summary.marked_wrong += 1
-                continue
             name, school = _author_on_paper(work, author_id)
             if name is None and school is None:
                 summary.author_not_shown += 1
-            if _link_paper(conn, researcher_id, paper_id, match_id, name, school):
-                summary.linked += 1
-            else:
-                summary.other_record += 1
+            papers[_save_paper(conn, work, fetched_at)] = (name, school)
+        links = link_papers(conn, match_id, papers)
+        summary.linked += links.linked
+        summary.marked_wrong += links.marked_wrong
+        summary.other_record += links.other_record
     return summary
 
 
@@ -384,27 +376,6 @@ def _author_on_paper(work: dict, author_id: str) -> tuple[str | None, str | None
             ]
             return item.get("raw_author_name"), "; ".join(filter(None, schools)) or None
     return None, None
-
-
-def _link_paper(
-    conn: psycopg.Connection,
-    researcher_id: int,
-    paper_id: int,
-    match_id: int,
-    name: str | None,
-    school: str | None,
-) -> bool:
-    """Link the paper. False if another confirmed record already links it."""
-    row = conn.execute(
-        "INSERT INTO researcher_papers"
-        " (researcher_id, paper_id, name_match_id, name_on_paper, school_on_paper)"
-        " VALUES (%s, %s, %s, %s, %s)"
-        " ON CONFLICT (researcher_id, paper_id) DO UPDATE SET"
-        " name_on_paper = EXCLUDED.name_on_paper, school_on_paper = EXCLUDED.school_on_paper"
-        " WHERE researcher_papers.name_match_id = EXCLUDED.name_match_id RETURNING id",
-        (researcher_id, paper_id, match_id, name, school),
-    ).fetchone()
-    return row is not None
 
 
 def _missing_warning(loaded: int, total: int, things: str) -> list[str]:

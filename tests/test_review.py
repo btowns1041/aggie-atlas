@@ -10,7 +10,6 @@ from tests.fake_matches import (
     add_paper,
     add_person,
     count,
-    link_paper,
     statuses,
 )
 
@@ -89,7 +88,7 @@ def test_commands_from_list_to_reject(saved_db, capsys):
 
     main(["confirm", str(match)])
     assert f"loaders.openalex papers --researcher {person}" in capsys.readouterr().out
-    paper = add_paper(saved_db, person, match, title="FAKE \x1b[31mpaper")
+    paper = add_paper(saved_db, match, title="FAKE \x1b[31mpaper")
     main(["papers", str(person)])
     output = capsys.readouterr().out
     assert f"Paper {paper} (2020): FAKE paper" in output
@@ -100,16 +99,16 @@ def test_commands_from_list_to_reject(saved_db, capsys):
     output = capsys.readouterr().out
     assert "Checked: wrong" in output and "Note: FAKE note" in output
     main(["paper-correct", str(person), str(paper)])
-    assert f"loaders.openalex papers --researcher {person}" in capsys.readouterr().out
-
-    link_paper(saved_db, person, match, paper)
+    assert "Not linked" not in capsys.readouterr().out
     main(["reject", str(match)])
     assert "Links removed. Papers: 1. Grants: 0." in capsys.readouterr().out
     assert statuses(saved_db) == ["rejected"]
     assert count(saved_db, "researcher_papers") == 0
+    main(["paper-correct", str(person), str(paper)])
+    assert f"loaders.openalex papers --researcher {person}" in capsys.readouterr().out
 
 
-def test_grants_command_and_shared_paper_reminder(saved_db, capsys):
+def test_grants_command(saved_db, capsys):
     person = add_person(saved_db)
     award = add_match(saved_db, person, "5", system="nsf")
     main(["confirm", str(award)])
@@ -119,13 +118,6 @@ def test_grants_command_and_shared_paper_reminder(saved_db, capsys):
     output = capsys.readouterr().out
     assert "FAKE grant" in output and "Role: lead" in output
     assert "Dates: 2020-01-01 to not given" in output
-
-    one, two = add_match(saved_db, person, "A1"), add_match(saved_db, person, "A2")
-    main(["confirm", str(one), str(two)])
-    add_paper(saved_db, person, one)
-    capsys.readouterr()
-    main(["undo", str(one)])
-    assert "another confirmed OpenAlex author" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

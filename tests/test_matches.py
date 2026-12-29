@@ -1,11 +1,14 @@
 """Deciding on matches and papers. Every person, paper and grant here is FAKE."""
 
 import pytest
+from psycopg.errors import LockNotAvailable
 
+from db.connection import connect
 from loaders.matches import (
     MatchError,
     check_papers,
     decide,
+    link_papers,
     list_grants,
     list_matches,
     list_papers,
@@ -16,7 +19,6 @@ from tests.fake_matches import (
     add_paper,
     add_person,
     count,
-    link_paper,
     statuses,
 )
 
@@ -49,21 +51,62 @@ def test_confirm_and_undo(db):
 
 
 @pytest.mark.parametrize("status", ["rejected", "suggested"])
-def test_reject_and_undo_remove_only_links_from_that_match(db, status):
+def test_reject_and_undo_remove_only_what_nothing_else_supports(db, status):
     person = add_person(db)
-    match, kept = add_match(db, person, "A1"), add_match(db, person, "A2")
-    award = add_match(db, person, "5", system="nsf")
-    decide(db, [match, kept, award], "confirmed")
-    add_paper(db, person, match, "W1")
-    kept_paper = add_paper(db, person, kept, "W2")
+    match = add_match(db, person, "A1", status="confirmed")
+    kept = add_match(db, person, "A2", status="confirmed")
+    award = add_match(db, person, "5", system="nsf", status="confirmed")
+    alone = add_paper(db, match, "W1")
+    kept_paper = add_paper(db, kept, "W2")
+    shared = add_paper(db, match, "W3")
+    link_papers(db, kept, {shared: ("K. Person", None)})
     add_grant(db, person, award)
 
     decision = decide(db, [match, award], status)
     assert (decision.papers_removed, decision.grants_removed) == (1, 1)
     assert statuses(db) == [status, "confirmed", status]
-    assert [paper["id"] for paper in list_papers(db, person)] == [kept_paper]
+    papers = {paper["id"]: paper["name_on_paper"] for paper in list_papers(db, person)}
+    assert papers == {kept_paper: "F. Person", shared: "K. Person"}
     assert list_grants(db, person) == []
-    assert count(db, "papers") == 2
+    assert count(db, "papers") == 3
+
+    # Changing your mind brings the papers back without loading them again.
+    decide(db, [match], "confirmed")
+    assert {paper["id"] for paper in list_papers(db, person)} == {alone, kept_paper, shared}
+
+
+def test_papers_of_an_undecided_match_wait_for_a_yes(db):
+    person = add_person(db)
+    match = add_match(db, person)
+    paper = add_paper(db, match)
+    assert list_papers(db, person) == []
+    decide(db, [match], "confirmed")
+    assert [row["id"] for row in list_papers(db, person)] == [paper]
+
+
+def test_a_decision_waits_for_a_load_that_is_still_running(saved_db):
+    person = add_person(saved_db)
+    match = add_match(saved_db, person, status="confirmed")
+    paper = add_paper(saved_db, match)
+    with connect() as loading, connect() as deciding:
+        link_papers(loading, match, {paper: ("F. Person", None)})
+        deciding.execute("SET lock_timeout = '50ms'")
+        with pytest.raises(LockNotAvailable):
+            decide(deciding, [match], "rejected")
+
+
+def test_nothing_is_saved_until_the_caller_commits(saved_db):
+    person = add_person(saved_db)
+    match = add_match(saved_db, person)
+    paper = add_paper(saved_db, match)
+    with connect() as conn:
+        decide(conn, [match], "confirmed")
+        conn.rollback()
+        link_papers(conn, match, {paper: ("New Name", None)})
+        conn.rollback()
+    assert statuses(saved_db) == ["suggested"]
+    names = saved_db.execute("SELECT name_on_paper FROM match_papers").fetchall()
+    assert names == [("F. Person",)]
 
 
 @pytest.mark.parametrize("status", ["confirmed", "rejected", "suggested"])
@@ -97,10 +140,10 @@ def test_two_people_can_share_an_nsf_award(db):
 # Checking papers
 
 
-def test_wrong_paper_loses_its_link_and_correct_waits_for_a_reload(db):
+def test_wrong_paper_loses_its_link_and_correct_brings_it_back(db):
     person = add_person(db)
-    match = add_match(db, person)
-    paper, other = add_paper(db, person, match, "W1"), add_paper(db, person, match, "W2")
+    match = add_match(db, person, status="confirmed")
+    paper, other = add_paper(db, match, "W1"), add_paper(db, match, "W2")
 
     assert check_papers(db, person, [paper], "wrong", "not theirs") == [paper]
     assert [row["id"] for row in list_papers(db, person)] == [other]
@@ -111,16 +154,21 @@ def test_wrong_paper_loses_its_link_and_correct_waits_for_a_reload(db):
     # Same verdict keeps the note. The other verdict drops it.
     check_papers(db, person, [paper], "wrong")
     assert db.execute("SELECT note FROM paper_checks").fetchall() == [("not theirs",)]
-    assert check_papers(db, person, [paper], "correct") == [paper]
-    assert db.execute("SELECT verdict, note FROM paper_checks").fetchall() == [("correct", None)]
-    link_paper(db, person, match, paper)
+    # Changing another decision must not bring a wrong paper back.
+    decide(db, [match], "rejected")
+    decide(db, [match], "confirmed")
+    assert [row["id"] for row in list_papers(db, person)] == [other]
+
     assert check_papers(db, person, [paper, paper], "correct") == []
+    assert db.execute("SELECT verdict, note FROM paper_checks").fetchall() == [("correct", None)]
+    decide(db, [match], "rejected")
+    assert check_papers(db, person, [paper], "correct") == [paper]
 
 
 def test_wrong_paper_stays_with_the_other_researcher(db):
     one, two = add_person(db, "FAKE One"), add_person(db, "FAKE Two")
-    paper = add_paper(db, one, add_match(db, one, "A1"))
-    link_paper(db, two, add_match(db, two, "A2"), paper)
+    paper = add_paper(db, add_match(db, one, "A1", status="confirmed"))
+    link_papers(db, add_match(db, two, "A2", status="confirmed"), {paper: ("F. Person", None)})
     check_papers(db, one, [paper], "wrong")
     assert list_papers(db, one) == []
     assert [row["id"] for row in list_papers(db, two)] == [paper]
@@ -128,8 +176,8 @@ def test_wrong_paper_stays_with_the_other_researcher(db):
 
 def test_only_papers_of_this_researcher_can_be_checked(db):
     one, two = add_person(db, "FAKE One"), add_person(db, "FAKE Two")
-    mine = add_paper(db, one, add_match(db, one, "A1"), "W1")
-    not_mine = add_paper(db, two, add_match(db, two, "A2"), "W2")
+    mine = add_paper(db, add_match(db, one, "A1", status="confirmed"), "W1")
+    not_mine = add_paper(db, add_match(db, two, "A2", status="confirmed"), "W2")
     with pytest.raises(MatchError, match=f"id: {not_mine}"):
         check_papers(db, one, [mine, not_mine], "wrong")
     assert count(db, "paper_checks") == 0

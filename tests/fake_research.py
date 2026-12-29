@@ -9,6 +9,7 @@ import os
 from datetime import UTC, date, datetime
 
 from db.create_tables import create_tables
+from loaders.matches import link_papers
 from loaders.sources import save_source
 
 FETCHED = datetime(2026, 12, 1, tzinfo=UTC)
@@ -44,8 +45,7 @@ def add_fake_research(conn, many_papers: int = 0) -> dict:
     def paper(person, name, title, year):
         paper_id = _add(conn, "papers", openalex_id=f"FAKE-W-{name}", title=title, year=year,
                         source_id=source(f"paper-{name}"))
-        _add(conn, "researcher_papers", researcher_id=person, paper_id=paper_id,
-             name_match_id=matches[person])
+        link_papers(conn, matches[person], {paper_id: (None, None)})
         return paper_id
 
     drones = paper(ada, "drones", "FAKE paper about drones that inspect bridges", 2025)
