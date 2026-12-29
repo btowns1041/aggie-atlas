@@ -1,0 +1,189 @@
+"""Matches between our professors and outside records, and what follows from them.
+
+A person confirms or rejects each match. Functions take a connection, return
+plain data and do not commit.
+"""
+
+from dataclasses import dataclass
+
+import psycopg
+from psycopg.rows import dict_row
+
+
+class MatchError(Exception):
+    """Something the person can fix, such as a wrong id."""
+
+
+@dataclass(frozen=True)
+class Decision:
+    matches: list[dict]  # id, system, outside_name, researcher_id, researcher
+    papers_removed: int
+    grants_removed: int
+
+
+def get_researcher(conn: psycopg.Connection, researcher_id: int) -> dict:
+    row = conn.cursor(row_factory=dict_row).execute(
+        "SELECT id, name, department FROM researchers WHERE id = %s", (researcher_id,)
+    ).fetchone()
+    if row is None:
+        raise MatchError(f"There is no researcher with id {researcher_id}.")
+    return row
+
+
+def list_matches(
+    conn: psycopg.Connection,
+    researcher_id: int | None = None,
+    status: str = "suggested",
+    system: str | None = None,
+) -> list[dict]:
+    """Matches in id order for each researcher, never in order of likeness."""
+    if researcher_id is not None:
+        get_researcher(conn, researcher_id)
+    return conn.cursor(row_factory=dict_row).execute(
+        "SELECT m.id, m.outside_system AS system, m.outside_name, m.evidence, m.score,"
+        " m.researcher_id, r.name AS researcher, r.department, s.url"
+        " FROM name_matches m JOIN researchers r ON r.id = m.researcher_id"
+        " JOIN sources s ON s.id = m.source_id"
+        " WHERE m.status = %(status)s"
+        " AND (%(researcher)s::integer IS NULL OR m.researcher_id = %(researcher)s)"
+        " AND (%(system)s::text IS NULL OR m.outside_system = %(system)s)"
+        " ORDER BY m.researcher_id, m.id",
+        {"status": status, "researcher": researcher_id, "system": system},
+    ).fetchall()
+
+
+def decide(conn: psycopg.Connection, match_ids: list[int], status: str) -> Decision:
+    """Save a person's decision. Changes nothing if any id is wrong.
+
+    Papers and grants stay linked only while their match is confirmed.
+    """
+    ids = sorted(set(match_ids))
+    matches = conn.cursor(row_factory=dict_row).execute(
+        "SELECT m.id, m.outside_system AS system, m.outside_name, m.researcher_id,"
+        " r.name AS researcher FROM name_matches m JOIN researchers r ON r.id = m.researcher_id"
+        " WHERE m.id = ANY(%s) ORDER BY m.id",
+        (ids,),
+    ).fetchall()
+    _refuse_missing("match", ids, [match["id"] for match in matches])
+    if status == "confirmed":
+        _refuse_second_owner(conn, ids)
+
+    # Repeating a decision keeps the time it was first made.
+    conn.execute(
+        "UPDATE name_matches SET status = %(status)s,"
+        " decided_at = CASE WHEN %(status)s = 'suggested' THEN NULL ELSE now() END"
+        " WHERE id = ANY(%(ids)s) AND status <> %(status)s",
+        {"status": status, "ids": ids},
+    )
+    if status == "confirmed":
+        return Decision(matches, 0, 0)
+    papers = conn.execute("DELETE FROM researcher_papers WHERE name_match_id = ANY(%s)", (ids,))
+    grants = conn.execute("DELETE FROM researcher_grants WHERE name_match_id = ANY(%s)", (ids,))
+    return Decision(matches, papers.rowcount, grants.rowcount)
+
+
+def _refuse_missing(kind: str, wanted: list[int], found: list[int]) -> None:
+    missing = [str(item) for item in wanted if item not in found]
+    if missing:
+        raise MatchError(f"Nothing was changed. No {kind} with id: {', '.join(missing)}.")
+
+
+def _refuse_second_owner(conn: psycopg.Connection, ids: list[int]) -> None:
+    """One OpenAlex author cannot be two professors, even in the same command."""
+    row = conn.execute(
+        "SELECT this.id, this.outside_name, other.id, r.name, other.status"
+        " FROM name_matches this JOIN name_matches other"
+        " ON other.outside_id = this.outside_id AND other.id <> this.id"
+        " JOIN researchers r ON r.id = other.researcher_id"
+        " WHERE this.id = ANY(%(ids)s) AND this.outside_system = 'openalex'"
+        " AND other.outside_system = 'openalex'"
+        " AND (other.status = 'confirmed' OR other.id = ANY(%(ids)s))"
+        " ORDER BY this.id, other.id LIMIT 1",
+        {"ids": ids},
+    ).fetchone()
+    if row is None:
+        return
+    match_id, outside_name, other_id, other_name, other_status = row
+    if other_status == "confirmed":
+        reason = (
+            f"is already confirmed for {other_name} (match {other_id})."
+            f" If that was a mistake, undo match {other_id} first."
+        )
+    else:
+        reason = f"is also match {other_id}, for {other_name}. Confirm only one of them."
+    raise MatchError(
+        f"Nothing was changed. Match {match_id}: OpenAlex author {outside_name} {reason}"
+    )
+
+
+def researchers_to_reload(conn: psycopg.Connection, researcher_ids: list[int]) -> list[int]:
+    """Those with another confirmed OpenAlex author. If both authors had the same
+    paper, removing one author also removed that paper, so load again."""
+    rows = conn.execute(
+        "SELECT DISTINCT researcher_id FROM name_matches WHERE researcher_id = ANY(%s)"
+        " AND outside_system = 'openalex' AND status = 'confirmed' ORDER BY researcher_id",
+        (researcher_ids,),
+    )
+    return [row[0] for row in rows]
+
+
+def list_papers(conn: psycopg.Connection, researcher_id: int, show_all: bool = False) -> list[dict]:
+    """Papers not checked yet, or with show_all, every paper linked or checked."""
+    return conn.cursor(row_factory=dict_row).execute(
+        "SELECT p.id, p.year, p.title, l.id IS NOT NULL AS linked, l.name_on_paper,"
+        " l.school_on_paper, c.verdict, c.note, s.url,"
+        " ARRAY(SELECT t.name FROM paper_topics pt JOIN topics t ON t.id = pt.topic_id"
+        "  WHERE pt.paper_id = p.id ORDER BY pt.score DESC NULLS LAST, t.name) AS topics"
+        " FROM papers p JOIN sources s ON s.id = p.source_id"
+        " LEFT JOIN researcher_papers l ON l.paper_id = p.id AND l.researcher_id = %(id)s"
+        " LEFT JOIN paper_checks c ON c.paper_id = p.id AND c.researcher_id = %(id)s"
+        " WHERE (l.id IS NOT NULL OR c.id IS NOT NULL) AND (%(all)s OR c.id IS NULL)"
+        " ORDER BY p.year DESC NULLS LAST, p.id",
+        {"id": researcher_id, "all": show_all},
+    ).fetchall()
+
+
+def check_papers(
+    conn: psycopg.Connection,
+    researcher_id: int,
+    paper_ids: list[int],
+    verdict: str,
+    note: str | None = None,
+) -> list[int]:
+    """Save "correct" or "wrong" for papers. "wrong" also removes the link.
+
+    Returns the papers that are not linked to the researcher afterwards.
+    """
+    get_researcher(conn, researcher_id)
+    ids = sorted(set(paper_ids))
+    known = [paper["id"] for paper in list_papers(conn, researcher_id, show_all=True)]
+    _refuse_missing(f"paper of researcher {researcher_id}", ids, known)
+    # Without a new note, keep the old one, unless it explained the other verdict.
+    conn.execute(
+        "INSERT INTO paper_checks (researcher_id, paper_id, verdict, note)"
+        " SELECT %s, unnest(%s::integer[]), %s, %s"
+        " ON CONFLICT (researcher_id, paper_id) DO UPDATE SET verdict = EXCLUDED.verdict,"
+        " checked_at = now(), note = CASE WHEN paper_checks.verdict = EXCLUDED.verdict"
+        " THEN COALESCE(EXCLUDED.note, paper_checks.note) ELSE EXCLUDED.note END",
+        (researcher_id, ids, verdict, (note or "").strip() or None),
+    )
+    if verdict == "wrong":
+        conn.execute(
+            "DELETE FROM researcher_papers WHERE researcher_id = %s AND paper_id = ANY(%s)",
+            (researcher_id, ids),
+        )
+    linked = conn.execute(
+        "SELECT paper_id FROM researcher_papers WHERE researcher_id = %s AND paper_id = ANY(%s)",
+        (researcher_id, ids),
+    ).fetchall()
+    return [paper_id for paper_id in ids if (paper_id,) not in linked]
+
+
+def list_grants(conn: psycopg.Connection, researcher_id: int) -> list[dict]:
+    return conn.cursor(row_factory=dict_row).execute(
+        "SELECT g.id, g.award_number, g.title, g.funder, g.starts_on, g.ends_on, l.role,"
+        " l.name_match_id, s.url FROM researcher_grants l JOIN grants g ON g.id = l.grant_id"
+        " JOIN sources s ON s.id = g.source_id WHERE l.researcher_id = %s"
+        " ORDER BY g.starts_on DESC NULLS LAST, g.id",
+        (researcher_id,),
+    ).fetchall()
