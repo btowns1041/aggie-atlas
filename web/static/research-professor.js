@@ -1,21 +1,21 @@
 // One professor: papers, grants, topics and sources.
-import { element, getJson, link } from "/common.js";
+import { el, getJson, link, sourceLine } from "/common.js";
 import {
-  count, grantItem, graphAddress, group, pageLink, paperItem, say, sourceLine, undergradLine,
+  count, grantItem, graphAddress, pageLink, paperItem, say, undergradLine,
 } from "/research-parts.js";
 
 const FIRST = 20; // papers shown before "Show all"
 
 function paperSection(papers) {
-  const section = group("section", "", element("h2", `Papers (${papers.length})`));
+  const section = el("section", {}, el("h2", {}, `Papers (${papers.length})`));
   if (!papers.length) {
-    section.append(element("p", "No confirmed papers yet."));
+    section.append(el("p", {}, "No confirmed papers yet."));
     return section;
   }
-  const list = group("ul", "reason", ...papers.slice(0, FIRST).map(paperItem));
+  const list = el("ul", { class: "reason" }, ...papers.slice(0, FIRST).map(paperItem));
   section.append(list);
   if (papers.length > FIRST) {
-    const button = element("button", `Showing ${FIRST} of ${papers.length}. Show all`);
+    const button = el("button", {}, `Showing ${FIRST} of ${papers.length}. Show all`);
     button.type = "button";
     button.addEventListener("click", () => {
       const rest = papers.slice(FIRST).map(paperItem);
@@ -31,12 +31,12 @@ function paperSection(papers) {
 }
 
 function topicSection(topics) {
-  const section = group("section", "", element("h2", `Topics (${topics.length})`));
-  if (!topics.length) section.append(element("p", "No topics yet."));
+  const section = el("section", {}, el("h2", {}, `Topics (${topics.length})`));
+  if (!topics.length) section.append(el("p", {}, "No topics yet."));
   else {
     section.append(
-      element("p", "OpenAlex gives each paper its topics.", "quiet"),
-      group("ul", "plain", ...topics.map((topic) => group("li", "tag",
+      el("p", { class: "quiet" }, "OpenAlex gives each paper its topics."),
+      el("ul", { class: "plain" }, ...topics.map((topic) => el("li", { class: "tag" },
         pageLink(graphAddress("Topic", topic.id), topic.name), ` ${count(topic.papers, "paper")}`))),
     );
   }
@@ -62,14 +62,14 @@ async function show() {
   document.getElementById("name").textContent = researcher.name;
   say("");
   const content = document.getElementById("content");
-  content.append(element("p", researcher.department), undergradLine(researcher));
-  if (researcher.profile_url) content.append(group("p", "", link(researcher.profile_url, "Profile page")));
   content.append(
-    sourceLine(researcher.source),
-    group("p", "", pageLink(graphAddress("Researcher", researcher.id), "See the link graph")),
+    el("p", {}, researcher.department), sourceLine(researcher.source), undergradLine(researcher));
+  if (researcher.profile_url) content.append(el("p", {}, link(researcher.profile_url, "Profile page")));
+  content.append(
+    el("p", {}, pageLink(graphAddress("Researcher", researcher.id), "See the link graph")),
     topicSection(topics),
-    group("section", "", element("h2", `Grants won (${grants.length})`), grants.length
-      ? group("ul", "reason", ...grants.map(grantItem)) : element("p", "No confirmed grants yet.")),
+    el("section", {}, el("h2", {}, `Grants won (${grants.length})`), grants.length
+      ? el("ul", { class: "reason" }, ...grants.map(grantItem)) : el("p", {}, "No confirmed grants yet.")),
     paperSection(papers),
   );
 }

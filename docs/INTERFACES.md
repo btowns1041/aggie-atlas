@@ -77,7 +77,7 @@ at `/grants/`.
 | `loaders.names.read_name(name)` | `first` and `last` as written, without "Jr." or "Ph.D.". Reads names only, never compares them |
 | `ontology.loader.load_ontology()` | types, labels and tables |
 | `web.database.Database` | a route argument that is a database connection |
-| `web/static/common.js` | `element`, `link`, `getJson`, `ratingButtons`. Never put outside text in `innerHTML` |
+| `web/static/common.js` | `el`, `link`, `showDate`, `sourceLine`, `notice`, `getJson`, `postJson`, `ratingButtons`. Never put outside text in `innerHTML`, and use `link` for every outside address |
 
 People and outside records, for phase 3:
 
