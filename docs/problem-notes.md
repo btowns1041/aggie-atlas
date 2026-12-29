@@ -39,13 +39,18 @@ Ask each student:
 
 ## A&T Scholars
 
+Background from a web search, not a hands-on check:
+[what A&T already has](EXISTING_TOOLS.md).
+
 - Does well:
 - Does badly:
 
 ## Department
 
-- Chosen department:
-- Why:
+- Chosen department: Computer Science, picked by Brandon on 2026-12-29.
+- Background: [department comparison](DEPARTMENTS.md), which suggested it. The
+  counts there are rough and not checked by hand.
+- Brandon's own reason:
 
 ## What students struggle with
 

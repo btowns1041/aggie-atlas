@@ -57,7 +57,7 @@ Problem check, written in `docs/problem-notes.md`:
 - [ ] Ask around A&T whether anybody already uses the name Aggie Atlas. (One web
       search on 2026-12-29 found nothing by that exact name. Texas A&M has an
       "Aggie Map".)
-- [ ] Pick one department to start with.
+- [x] Pick one department to start with: Computer Science.
 
 **Done when:** the test passes on GitHub, the notes say what students struggle
 with, and a department is picked. If students do not struggle, change the plan

@@ -1,7 +1,7 @@
 # Which department to start with
 
-Brandon decides. These are rough counts from 2026-12-29, made by automated name
-matching and not checked by hand.
+**Brandon chose Computer Science on 2026-12-29.** These are rough counts from the
+same day, made by automated name matching and not checked by hand.
 
 | | Computer Science | Electrical and Computer Eng. | Mechanical Eng. | Biology | Comp. Data Science |
 |---|---|---|---|---|---|
