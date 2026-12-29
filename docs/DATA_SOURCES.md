@@ -33,7 +33,12 @@ Docs: https://resources.research.gov/common/webapi/awardapisearch-v1.htm
 - Fields: `id, title, abstractText, startDate, expDate` (MM/DD/YYYY), `pdPIName`,
   `coPDPI[]`.
 - Records include researcher emails. Do not store them.
-- Not confirmed: largest page size, most results per search, rate limits, terms.
+- `printFields` is ignored: every field comes back, emails and phone numbers too.
+  `loaders/nsf.py` drops them before saving anything.
+- Awards from the 1960s and 70s can have no title, no investigator and letters in
+  the number.
+- 100 results a page works, and all 533 awards were collected that way.
+- Not confirmed: rate limits, terms.
 
 ## Grants.gov (open grants, Phase 5)
 
@@ -41,7 +46,8 @@ Docs: https://www.grants.gov/api/api-guide
 
 - List: `POST https://api.grants.gov/v1/api/search2` with
   `{"rows":25,"oppStatuses":"posted","eligibilities":"06"}`. Code 06 is public
-  colleges. It found 448.
+  colleges. It found 448. Phase 5 found that this misses every open NSF grant,
+  because NSF uses codes 25 and 99, so ask for `06|25|99`.
 - Details: `POST https://api.grants.gov/v1/api/fetchOpportunity` with
   `{"opportunityId":<id>}`. Description and eligibility are only here.
 - **Watch out:** the two calls write dates differently, and `awardCeiling` can be

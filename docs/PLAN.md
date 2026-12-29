@@ -1,6 +1,7 @@
 # Plan
 
-**Current phase: 1**
+**Current phase: 2.** The code of phases 3 to 6 is being built at the same time, on
+top of [the shared interfaces](INTERFACES.md). The Phase 1 interviews are still open.
 
 Each phase is one chat and one worktree folder. Merge it to `main` before
 starting the next, because a new folder only contains committed work. `.env` is
@@ -67,8 +68,11 @@ before Phase 2.
 
 Start with 3 on purpose. Wrong matches are easy to see at that size.
 
-- [ ] Write `ontology.yaml` and the tables, with a test that they agree
-- [ ] Enter 3 professors by hand, with source links
+- [x] Write `ontology.yaml` and the tables, with a test that they agree
+- [x] Enter 3 professors, with source links (read from the department page)
+- [x] Build the OpenAlex and NSF loaders and the review tool
+- [x] Fetch suggested matches: 13 OpenAlex records and 25 NSF awards
+- [ ] Confirm or reject each match by hand, following [the check sheet](phase2-check.md)
 - [ ] Load their OpenAlex papers and check each by eye
 - [ ] Load their NSF grants and check each by eye
 - [ ] Write down every wrong or missing record found
@@ -85,7 +89,8 @@ Start with 3 on purpose. Wrong matches are easy to see at that size.
 
 ### Draft tables
 
-Every table has an integer `id`. This is a draft to argue with, not final.
+This was the first draft. The real tables are in `db/schema.sql` and explained in
+[INTERFACES.md](INTERFACES.md).
 
 | Table | Main columns |
 |---|---|
