@@ -20,6 +20,7 @@ from psycopg.types.json import Jsonb
 
 from db.connection import connect
 from loaders.fetch import FetchError, fetch_json
+from loaders.names import read_name
 from loaders.sources import save_source
 
 API_URL = "https://api.nsf.gov/services/v1/awards.json"
@@ -230,10 +231,9 @@ def _investigators(award: dict) -> list[tuple[str, str]]:
 
 
 def _last_name(name: str) -> str:
-    """The final word, without accents or capital letters."""
-    letters = unicodedata.normalize("NFKD", name)
-    words = "".join(c for c in letters if not unicodedata.combining(c)).casefold().split()
-    return words[-1] if words else ""
+    """Without accents or capital letters, which NSF often leaves out."""
+    letters = unicodedata.normalize("NFKD", read_name(name).last)
+    return "".join(c for c in letters if not unicodedata.combining(c)).casefold()
 
 
 def _researcher_name(conn: psycopg.Connection, researcher_id: int) -> str:

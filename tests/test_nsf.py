@@ -210,7 +210,6 @@ def test_a_candidate_is_only_a_suggestion(api, db):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="issue #7: an ending is read as the last name")
 @pytest.mark.parametrize(
     ("ours", "theirs"),
     [
