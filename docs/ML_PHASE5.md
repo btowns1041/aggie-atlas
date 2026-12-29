@@ -1,0 +1,68 @@
+# Phase 5: matching grants to professors
+
+You write one function: `match_grants` in `grants/matching.py`. Everything around
+it works already. Until you write it, `/grants/matches.html` says "Matching is not
+built yet".
+
+**In:** a professor's id, the ids of grants that are still open, and a limit.
+**Out:** a list of `GrantMatch`, best first. Each has a score, plus the ids of the
+professor's own papers and past grants that made it fit. The page turns those ids
+into the reason. A match with no ids is hidden, because nobody could check it.
+
+## The data you have
+
+| Table | Useful columns | Watch out |
+|---|---|---|
+| `opportunities` | title, description, agency, eligibility | Some descriptions are one line, others are pages of rules |
+| `papers`, through `researcher_papers` | title, abstract, year | Some papers have no abstract |
+| `topics`, through `paper_topics` | name, score | Open grants have no topics |
+| `grants`, through `researcher_grants` | title, abstract, funder, ends_on | NSF only, so NIH or Army work is missing |
+
+- More than half of the open grants on 2026-12-29 were from NIH and other health
+  agencies. Think about what that does to a Computer Science professor's list.
+- Eligibility is a rule, not a matter of taste. Decide whether it belongs in your
+  score, or only on the page, where it is shown now.
+
+## What carries over from Phase 4
+
+Phase 4 compares a student's few words with a professor's records. Here a whole
+grant description is compared with the same records. Ask yourself: which parts of
+your Phase 4 code expect a short question? What happens to them with 1,000 words?
+
+## Testing it fairly
+
+- Write down which grants fit 2 or 3 professors **before** looking at your
+  results. Otherwise you will tend to agree with your own code.
+- Keep one professor aside, and do not look at their results while tuning.
+- Compare with something simple. A score means little without one.
+- Measure the share of the top 5 or 10 that are good, and always say how many were
+  rated. Two professors is a small test, so do not claim more than that.
+- Professors only rate what they are shown, so ratings cannot reveal a good grant
+  that you missed. Your own list from the first point can.
+- `result_ratings` stores the grant and good or bad, but not which professor it
+  was for. Test one professor at a time and note the start and end times yourself.
+- Only real professors' ratings count. Delete your own test clicks first.
+
+## Small steps
+
+1. **Read by eye.** Pick one professor and read 20 open grants.
+   *Done when* you have written down 3 that fit, 3 that do not, and why.
+2. **Return something valid.** Read the professor's records with SQL, passing
+   values as parameters. *Done when* you can print their titles and abstracts.
+3. **The simplest score you can explain.** *Done when* the tests in
+   `tests/test_grant_matching.py` pass with the skip lines removed.
+4. **Reasons.** Return the records that really raised the score, not every record.
+   *Done when* you can open 5 matches and agree with each reason.
+5. **Look at mistakes.** *Done when* you have written down 5 bad matches and the
+   cause of each.
+6. **One change at a time.** Fix the most common cause and measure again.
+   *Done when* you have before and after numbers on the same list, including one
+   change that did not help.
+7. **Professors.** Have at least 2 rate their matches on the page.
+   *Done when* the share marked good, and how many were rated, are written down.
+
+## Be ready to explain
+
+Why this score and not another? What does it get wrong? How do you know it is
+better than the simple version? Who is left out, such as a new professor with no
+papers?
