@@ -18,14 +18,30 @@ export function link(url, text) {
   return node;
 }
 
+// Ask the server for data. An error's message is ready to show: the server's own
+// explanation if it gave one. error.status tells "not found" (404) from a crash.
 export async function getJson(url, options) {
-  const response = await fetch(url, options);
-  if (!response.ok) {
-    const error = new Error(`The server answered with error ${response.status}`);
-    error.status = response.status; // so a page can tell "not found" from a crash
-    throw error;
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch {
+    throw new Error("Could not reach the app. Is it still running?");
   }
-  return response.json();
+  if (response.ok) return response.json();
+  const answer = await response.json().catch(() => null);
+  const error = new Error(typeof answer?.detail === "string"
+    ? answer.detail : `The server answered with error ${response.status}`);
+  error.status = response.status;
+  throw error;
+}
+
+// Send a change. It is saved only if this gives no error.
+export function postJson(url, data) {
+  return getJson(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
 }
 
 // Good and Bad buttons for one result. resultType: Researcher, Opportunity, Company.
@@ -39,12 +55,8 @@ export function ratingButtons({ testerType, query, resultType, resultId }) {
     button.addEventListener("click", async () => {
       buttons.forEach((item) => { item.disabled = true; });
       try {
-        await getJson("/api/ratings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            tester_type: testerType, query, result_type: resultType, result_id: resultId, rating,
-          }),
+        await postJson("/api/ratings", {
+          tester_type: testerType, query, result_type: resultType, result_id: resultId, rating,
         });
         message.textContent = "Saved. Thank you.";
         // The buttons are off now, so keep the keyboard's place here.
