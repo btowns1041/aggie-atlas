@@ -4,14 +4,14 @@ The pages are fixed HTML. Outside text only leaves here as JSON, and the scripts
 in web/static/grants/ put it on the page as plain text.
 """
 
-from datetime import date
+from datetime import date  # noqa: I001 (sorted once web/__init__.py from Phase 4 is merged)
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from psycopg.rows import dict_row
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from grant_matching.matching import match_grants
 from grants import queries
@@ -182,3 +182,25 @@ def get_grant(conn: Conn, today: Today, grant_id: int):
         "eligibility": grant["eligibility"],
         "source": _source(grant),
     }
+
+
+class GrantRating(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    opportunity_id: Annotated[int, Field(ge=1, le=MAX_ID)]
+    rating: Literal["good", "bad"]
+
+
+@router.post("/api/grants/ratings", status_code=201)
+def save_rating(rating: GrantRating, conn: Conn):
+    """Save good or bad. Nothing about who clicked or which professor was chosen."""
+    if not conn.execute(
+        "SELECT 1 FROM opportunities WHERE id = %s", (rating.opportunity_id,)
+    ).fetchone():
+        raise HTTPException(404, "That grant is not in the database.")
+    conn.execute(
+        "INSERT INTO result_ratings (tester_type, query, result_type, result_id, rating)"
+        " VALUES ('professor', 'grant match', 'Opportunity', %s, %s)",
+        (rating.opportunity_id, rating.rating),
+    )
+    return {"saved": True}

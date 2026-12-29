@@ -1,6 +1,6 @@
 """Reading Grants.gov's text. No network and no database."""
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -74,10 +74,10 @@ def test_open_through_the_closing_day_then_closed():
 
 def test_the_day_changes_at_midnight_in_greensboro_not_in_london():
     # 04:59 UTC on Jan 8 is 11:59 PM on Jan 7 in Greensboro.
-    assert today_eastern(datetime(2027, 1, 8, 4, 59, tzinfo=timezone.utc)) == date(2027, 1, 7)
-    assert today_eastern(datetime(2027, 1, 8, 5, 0, tzinfo=timezone.utc)) == date(2027, 1, 8)
+    assert today_eastern(datetime(2027, 1, 8, 4, 59, tzinfo=UTC)) == date(2027, 1, 7)
+    assert today_eastern(datetime(2027, 1, 8, 5, 0, tzinfo=UTC)) == date(2027, 1, 8)
     # In summer Greensboro is one hour closer to UTC.
-    assert today_eastern(datetime(2027, 7, 8, 4, 0, tzinfo=timezone.utc)) == date(2027, 7, 8)
+    assert today_eastern(datetime(2027, 7, 8, 4, 0, tzinfo=UTC)) == date(2027, 7, 8)
 
 
 def test_a_time_without_a_zone_is_refused():

@@ -11,14 +11,14 @@ function reason(item) {
     el("span", { class: "quiet" }, ` (${item.source.name}, fetched ${showDate(item.source.fetched_at)})`));
 }
 
-function ratingButtons(researcherId, grant) {
+function ratingButtons(grant) {
   const status = el("span", { role: "status" });
   const buttons = [["good", "Good match"], ["bad", "Bad match"]].map(([rating, text]) =>
     el("button", { type: "button", class: "second", onclick: async () => {
       buttons.forEach((button) => { button.disabled = true; });
       try {
         await postJSON("/api/grants/ratings",
-          { researcher_id: researcherId, opportunity_id: grant.id, rating });
+          { opportunity_id: grant.id, rating });
         status.textContent = `Saved as ${rating}.`;
       } catch (error) {
         status.textContent = error.message;
@@ -48,7 +48,7 @@ async function showMatches() {
   }
   const cards = data.matches.map((grant) => el("article", { class: "card" }, ...grantHeading(grant),
     el("h3", {}, "Why it may fit"), el("ul", {}, grant.reasons.map(reason)),
-    sourceLine(grant.source), ratingButtons(id, grant)));
+    sourceLine(grant.source), ratingButtons(grant)));
   if (!cards.length) cards.push(notice("No matches with a reason to show."));
   if (data.without_reason) {
     cards.push(notice(`${data.without_reason} matches are hidden because they came without a reason.`, "warning"));

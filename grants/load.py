@@ -4,17 +4,18 @@
     python -m grants.load               everything, about 20 minutes the first time
 
 Safe to run again. Saved answers are reused, a grant already in the table is
-updated instead of added twice, and stopping halfway loses nothing.
+updated instead of added twice. If it stops halfway, run it again.
 """
 
 import argparse
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import psycopg
 
 from db.connection import connect
 from grants.client import GrantsGovError, get_details, list_open
+from grants.deadlines import today_eastern
 from grants.parse import clean_line, eligibility_text, html_to_text, parse_amount, parse_date
 from loaders.fetch import FetchError
 from loaders.sources import save_source
@@ -71,8 +72,7 @@ def save_opportunity(conn: psycopg.Connection, row: dict, source_id: int) -> Non
             agency = EXCLUDED.agency, description = EXCLUDED.description,
             eligibility = EXCLUDED.eligibility, opens_on = EXCLUDED.opens_on,
             closes_on = EXCLUDED.closes_on, award_floor = EXCLUDED.award_floor,
-            award_ceiling = EXCLUDED.award_ceiling, source_id = EXCLUDED.source_id,
-            still_listed = true
+            award_ceiling = EXCLUDED.award_ceiling, source_id = EXCLUDED.source_id
         """,
         {**row, "source_id": source_id},
     )
@@ -86,36 +86,39 @@ def _deadline_changed(hit: dict):
     return changed
 
 
+def remove_withdrawn(conn: psycopg.Connection, listed_ids: list[str], today: date) -> int:
+    """Delete grants that left the list before their deadline.
+
+    An agency can withdraw a grant early, and then it must not show. Grants whose
+    deadline has passed also leave the list. Those stay in the table, hidden by
+    the page, so that old ratings can still be looked up.
+    """
+    return conn.execute(
+        "DELETE FROM opportunities WHERE NOT grants_gov_id = ANY(%s)"
+        " AND (closes_on IS NULL OR closes_on >= %s)",
+        (listed_ids, today),
+    ).rowcount
+
+
 def load(
     conn: psycopg.Connection,
     limit: int | None = None,
     refresh_list: bool = False,
     now: datetime | None = None,
 ) -> Report:
+    """Does not commit. The caller does, as docs/INTERFACES.md asks."""
     now = now or datetime.now(UTC)
     hits = list_open(now, refresh=refresh_list)
     report = Report(listed=len(hits))
 
-    # A grant can be withdrawn before its deadline. list_open only returns a
-    # complete list, so a grant that is missing from it is really gone.
-    with conn.transaction():
-        report.withdrawn = conn.execute(
-            "UPDATE opportunities SET still_listed = false"
-            " WHERE still_listed AND NOT grants_gov_id = ANY(%s)",
-            ([str(hit["id"]) for hit in hits],),
-        ).rowcount
-
+    # Ask Grants.gov first and write afterwards, so the database is not kept
+    # waiting. Every answer is saved, so running again picks up where this stopped.
+    ready = []
     in_a_row = 0
     for hit in hits[:limit]:
         try:
             details = get_details(hit["id"], now, changed=_deadline_changed(hit))
-            row = to_row(hit, details.data["data"])
-            with conn.transaction():
-                source_id = save_source(
-                    conn, official_url(hit["id"]), SOURCE_NAME, details.fetched_at
-                )
-                save_opportunity(conn, row, source_id)
-            report.saved += 1
+            ready.append((to_row(hit, details.data["data"]), details.fetched_at))
             in_a_row = 0
         except (FetchError, GrantsGovError, ValueError, KeyError) as error:
             report.problems.append(f"{hit.get('id')}: {type(error).__name__}: {error}")
@@ -123,6 +126,15 @@ def load(
             if in_a_row == MAX_FAILURES_IN_A_ROW:
                 report.problems.append("Stopped early: too many failures in a row.")
                 break
+
+    for row, fetched_at in ready:
+        url = official_url(row["grants_gov_id"])
+        save_opportunity(conn, row, save_source(conn, url, SOURCE_NAME, fetched_at))
+        report.saved += 1
+    # list_open only returns a complete list, so a missing grant is really gone.
+    report.withdrawn = remove_withdrawn(
+        conn, [str(hit["id"]) for hit in hits], today_eastern(now)
+    )
     return report
 
 
@@ -134,11 +146,9 @@ def main() -> None:
     if options.limit is not None and options.limit < 0:
         parser.error("--limit cannot be negative")
     with connect() as conn:
-        # Each grant is saved for good as soon as it is done.
-        conn.autocommit = True
         report = load(conn, options.limit, options.refresh_list)
     print(f"Listed on Grants.gov: {report.listed}. Saved: {report.saved}. "
-          f"No longer listed: {report.withdrawn}. Problems: {len(report.problems)}.")
+          f"Withdrawn and removed: {report.withdrawn}. Problems: {len(report.problems)}.")
     for problem in report.problems:
         print("  ", problem)
     raise SystemExit(1 if report.problems else 0)
