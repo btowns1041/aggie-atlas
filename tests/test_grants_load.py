@@ -94,18 +94,19 @@ def test_stops_after_five_failures_in_a_row(db, site):
     assert "Stopped early" in report.problems[-1]
 
 
-def test_a_withdrawn_grant_is_removed_but_an_expired_one_is_kept(db, site):
-    site.hits = [fake_hit(1), fake_hit(2, closes="12/28/2026"), fake_hit(3, closes=""), fake_hit(4)]
+def test_an_unlisted_grant_is_hidden_and_comes_back_if_listed_again(db, site):
     load(db, now=NOW)
-    site.hits = [fake_hit(4)]
-    assert load(db, now=NOW).withdrawn == 2
-    assert rows(db, "grants_gov_id") == [("2",), ("4",)]
+    both, site.hits = site.hits, [fake_hit(2)]
+    assert load(db, now=NOW).unlisted == 1
+    assert rows(db, "grants_gov_id, still_listed") == [("1", False), ("2", True)]
+    site.hits = both
+    load(db, now=NOW)
+    assert rows(db, "still_listed") == [(True,), (True,)]
 
 
-def test_a_small_try_does_not_remove_grants_it_did_not_load(db, site):
+def test_a_small_try_does_not_hide_grants_it_did_not_load(db, site):
     load(db, now=NOW)
-    assert load(db, limit=1, now=NOW).withdrawn == 0
-    assert len(rows(db, "id")) == 2
+    assert load(db, limit=1, now=NOW).unlisted == 0
 
 
 def test_changed_deadline_means_details_are_out_of_date():

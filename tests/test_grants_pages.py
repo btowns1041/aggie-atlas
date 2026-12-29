@@ -1,38 +1,27 @@
-"""The grant pages, in a small app of their own. All grants here are FAKE."""
+"""The grant pages and their data. All grants here are FAKE."""
 
-import importlib.util
-import sys
 from datetime import UTC, date, datetime, timedelta
-from types import ModuleType
+from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.database import get_db
-from grant_matching.matching import GrantMatch
+from grants.matching import GrantMatch
 from loaders.sources import save_source
+from web.app import app
+from web.database import get_db
+from web.routes import grants as module
 
-# web/db.py and web/layout.py come from Phase 4. Until its branch is merged,
-# simple stand-ins let this file run. After the merge the real ones are used.
-if importlib.util.find_spec("web.layout") is None:
-    layout, database = ModuleType("web.layout"), ModuleType("web.db")
-    layout.render_page = lambda title, fragment, script=None, active="": f"{title} {script}"
-    database.get_conn = get_db
-    sys.modules.update({"web.layout": layout, "web.db": database})
-
-from web.routes import grants as module  # noqa: E402
-
+PAGES = Path(module.__file__).parent.parent / "static" / "grants"
 TODAY = date(2027, 1, 7)
 
 
 @pytest.fixture
-def client(db):
-    app = FastAPI()
-    app.include_router(module.router)
-    app.dependency_overrides[module.get_conn] = lambda: db
-    app.dependency_overrides[module.get_today] = lambda: TODAY
-    return TestClient(app)
+def client(db, monkeypatch):
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
+    monkeypatch.setitem(app.dependency_overrides, module.get_today, lambda: TODAY)
+    # 127.0.0.1, because the app may refuse other host names.
+    return TestClient(app, base_url="http://127.0.0.1")
 
 
 @pytest.fixture
@@ -96,10 +85,12 @@ def test_closed_grants_never_show_and_the_soonest_comes_first(client, add_grant)
     assert client.get(f"/api/grants/{closed}").status_code == 404
 
 
-def test_a_grant_closes_without_loading_again(client, add_grant):
+def test_a_grant_closes_without_loading_again(client, monkeypatch, add_grant):
     grant = add_grant("today", TODAY)
     assert client.get(f"/api/grants/{grant}").status_code == 200
-    client.app.dependency_overrides[module.get_today] = lambda: TODAY + timedelta(days=1)
+    monkeypatch.setitem(
+        app.dependency_overrides, module.get_today, lambda: TODAY + timedelta(days=1)
+    )
     assert client.get(f"/api/grants/{grant}").status_code == 404
     assert titles(client) == []
 
@@ -138,16 +129,17 @@ def test_detail_keeps_outside_text_as_data(client, add_grant):
     assert answer.headers["content-type"] == "application/json"
     assert answer.json()["title"] == "<script>alert(1)</script>"
     assert answer.json()["source"]["url"] == "https://example.com/fake"
-    # The page itself holds no grant text at all.
-    page = client.get(f"/grants/{grant}")
-    assert page.status_code == 200 and "alert(1)" not in page.text
+
+
+def test_a_withdrawn_grant_never_shows(client, db, add_grant):
+    grant = add_grant("withdrawn", TODAY + timedelta(days=9))
+    db.execute("UPDATE opportunities SET still_listed = false")
+    assert titles(client) == []
+    assert client.get(f"/api/grants/{grant}").status_code == 404
 
 
 def test_our_scripts_never_build_html_from_text():
-    folder = module.__file__.replace("routes/grants.py", "static/grants")
-    from pathlib import Path
-
-    scripts = list(Path(folder).glob("*.js"))
+    scripts = list(PAGES.glob("*.js"))
     assert scripts
     for script in scripts:
         text = script.read_text()
@@ -159,9 +151,11 @@ def test_unknown_grant(client, grant_id):
     assert client.get(f"/api/grants/{grant_id}").status_code == 404
 
 
-def test_pages_open(client):
-    assert client.get("/grants").status_code == 200
-    assert client.get("/grants/matches").status_code == 200
+def test_pages_open_and_have_no_inline_scripts(client):
+    for page in ("/grants/", "/grants/detail.html", "/grants/matches.html"):
+        answer = client.get(page)
+        assert answer.status_code == 200
+        assert "<script>" not in answer.text and "style=" not in answer.text
 
 
 # Matches
@@ -207,26 +201,3 @@ def test_matches_for_an_unknown_professor(client):
 def test_professor_list(client, professor):
     assert client.get("/api/grants/researchers").json() == [
         {"id": professor, "name": "Fake Person", "department": "Fake Department"}]
-
-
-# Ratings
-
-
-def test_a_rating_is_saved_without_names(client, db, add_grant):
-    grant = add_grant("rated")
-    body = {"opportunity_id": grant, "rating": "bad"}
-    assert client.post("/api/grants/ratings", json=body).status_code == 201
-    saved = db.execute("SELECT tester_type, query, result_type, result_id, rating"
-                       " FROM result_ratings").fetchall()
-    assert saved == [("professor", "grant match", "Opportunity", grant, "bad")]
-
-
-def test_wrong_ratings_are_refused(client, db, add_grant):
-    grant = add_grant("rated")
-    for body, code in [
-        ({"opportunity_id": grant, "rating": "great"}, 422),
-        ({"opportunity_id": grant, "rating": "good", "name": "Somebody"}, 422),
-        ({"opportunity_id": grant + 1, "rating": "good"}, 404),
-    ]:
-        assert client.post("/api/grants/ratings", json=body).status_code == code
-    assert db.execute("SELECT count(*) FROM result_ratings").fetchone() == (0,)

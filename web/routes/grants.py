@@ -1,24 +1,21 @@
-"""Grant finder pages: open grants, one grant, and matches for a professor.
+"""Grant finder data, under /api/grants: open grants, one grant, and matches.
 
-The pages are fixed HTML. Outside text only leaves here as JSON, and the scripts
-in web/static/grants/ put it on the page as plain text.
+Everything leaves here as JSON. The scripts in web/static/grants/ put it on the
+page as plain text. Ratings go to web/routes/ratings.py.
 """
 
-from datetime import date  # noqa: I001 (sorted once web/__init__.py from Phase 4 is merged)
+from datetime import date
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import HTMLResponse
 from psycopg.rows import dict_row
-from pydantic import BaseModel, ConfigDict, Field
 
-from grant_matching.matching import match_grants
 from grants import queries
 from grants.deadlines import today_eastern
+from grants.matching import match_grants
 from grants.parse import eligibility_summary
-from web.db import get_conn
-from web.layout import render_page
+from web.database import Database
 
 router = APIRouter()
 
@@ -32,33 +29,7 @@ def get_today() -> date:
     return today_eastern()
 
 
-Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 Today = Annotated[date, Depends(get_today)]
-
-
-# Pages
-
-
-@router.get("/grants", response_class=HTMLResponse)
-def grants_page():
-    return render_page("Find grants", "grants/page.html", script="grants/list.js",
-                       active="/grants")
-
-
-@router.get("/grants/matches", response_class=HTMLResponse)
-def matches_page():
-    return render_page("Grant matches", "grants/matches.html", script="grants/matches.js",
-                       active="/grants")
-
-
-@router.get("/grants/{grant_id:int}", response_class=HTMLResponse)
-def grant_page(grant_id: int):
-    # The script reads the id from the address and asks /api/grants/<id>.
-    return render_page("Grant", "grants/detail.html", script="grants/detail.js",
-                       active="/grants")
-
-
-# Data
 
 
 def _summary(grant: dict) -> dict:
@@ -78,9 +49,9 @@ def _source(grant: dict) -> dict:
             "fetched_at": grant["fetched_at"]}
 
 
-@router.get("/api/grants")
+@router.get("")
 def list_grants(
-    conn: Conn,
+    conn: Database,
     today: Today,
     agency: Annotated[str, Query(max_length=300)] = "",
     title: Annotated[str, Query(max_length=200)] = "",
@@ -102,15 +73,17 @@ def list_grants(
     }
 
 
-@router.get("/api/grants/researchers")
-def list_researchers(conn: Conn):
+@router.get("/researchers")
+def list_researchers(conn: Database):
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute("SELECT id, name, department FROM researchers"
                            " ORDER BY name, id").fetchall()
 
 
-@router.get("/api/grants/matches")
-def list_matches(conn: Conn, today: Today, researcher_id: Annotated[int, Query(ge=1, le=MAX_ID)]):
+@router.get("/matches")
+def list_matches(
+    conn: Database, today: Today, researcher_id: Annotated[int, Query(ge=1, le=MAX_ID)]
+):
     """Brandon's matches, each with the professor's own records as the reason."""
     _need_researcher(conn, researcher_id)
     grants = {grant["id"]: grant for grant in queries.open_grants(conn, today)}
@@ -168,8 +141,8 @@ def _reasons(conn: psycopg.Connection, researcher_id: int, match) -> list[dict]:
     ]
 
 
-@router.get("/api/grants/{grant_id:int}")
-def get_grant(conn: Conn, today: Today, grant_id: int):
+@router.get("/{grant_id:int}")
+def get_grant(conn: Database, today: Today, grant_id: int):
     found = queries.open_grants(conn, today, [grant_id]) if 1 <= grant_id <= MAX_ID else []
     if not found:
         raise HTTPException(404, "This grant has closed, was withdrawn, or does not exist.")
@@ -182,25 +155,3 @@ def get_grant(conn: Conn, today: Today, grant_id: int):
         "eligibility": grant["eligibility"],
         "source": _source(grant),
     }
-
-
-class GrantRating(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    opportunity_id: Annotated[int, Field(ge=1, le=MAX_ID)]
-    rating: Literal["good", "bad"]
-
-
-@router.post("/api/grants/ratings", status_code=201)
-def save_rating(rating: GrantRating, conn: Conn):
-    """Save good or bad. Nothing about who clicked or which professor was chosen."""
-    if not conn.execute(
-        "SELECT 1 FROM opportunities WHERE id = %s", (rating.opportunity_id,)
-    ).fetchone():
-        raise HTTPException(404, "That grant is not in the database.")
-    conn.execute(
-        "INSERT INTO result_ratings (tester_type, query, result_type, result_id, rating)"
-        " VALUES ('professor', 'grant match', 'Opportunity', %s, %s)",
-        (rating.opportunity_id, rating.rating),
-    )
-    return {"saved": True}

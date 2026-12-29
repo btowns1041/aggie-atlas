@@ -9,13 +9,12 @@ updated instead of added twice. If it stops halfway, run it again.
 
 import argparse
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 import psycopg
 
 from db.connection import connect
 from grants.client import GrantsGovError, get_details, list_open
-from grants.deadlines import today_eastern
 from grants.parse import clean_line, eligibility_text, html_to_text, parse_amount, parse_date
 from loaders.fetch import FetchError
 from loaders.sources import save_source
@@ -33,7 +32,7 @@ def official_url(grants_gov_id: str) -> str:
 class Report:
     listed: int = 0
     saved: int = 0
-    withdrawn: int = 0
+    unlisted: int = 0
     problems: list[str] = field(default_factory=list)
 
 
@@ -72,7 +71,8 @@ def save_opportunity(conn: psycopg.Connection, row: dict, source_id: int) -> Non
             agency = EXCLUDED.agency, description = EXCLUDED.description,
             eligibility = EXCLUDED.eligibility, opens_on = EXCLUDED.opens_on,
             closes_on = EXCLUDED.closes_on, award_floor = EXCLUDED.award_floor,
-            award_ceiling = EXCLUDED.award_ceiling, source_id = EXCLUDED.source_id
+            award_ceiling = EXCLUDED.award_ceiling, source_id = EXCLUDED.source_id,
+            still_listed = true
         """,
         {**row, "source_id": source_id},
     )
@@ -86,17 +86,15 @@ def _deadline_changed(hit: dict):
     return changed
 
 
-def remove_withdrawn(conn: psycopg.Connection, listed_ids: list[str], today: date) -> int:
-    """Delete grants that left the list before their deadline.
+def hide_unlisted(conn: psycopg.Connection, listed_ids: list[str]) -> int:
+    """Hide grants that left the list. An agency can withdraw one before its deadline.
 
-    An agency can withdraw a grant early, and then it must not show. Grants whose
-    deadline has passed also leave the list. Those stay in the table, hidden by
-    the page, so that old ratings can still be looked up.
+    The row stays, so that old ratings can still be looked up.
     """
     return conn.execute(
-        "DELETE FROM opportunities WHERE NOT grants_gov_id = ANY(%s)"
-        " AND (closes_on IS NULL OR closes_on >= %s)",
-        (listed_ids, today),
+        "UPDATE opportunities SET still_listed = false"
+        " WHERE still_listed AND NOT grants_gov_id = ANY(%s)",
+        (listed_ids,),
     ).rowcount
 
 
@@ -132,9 +130,7 @@ def load(
         save_opportunity(conn, row, save_source(conn, url, SOURCE_NAME, fetched_at))
         report.saved += 1
     # list_open only returns a complete list, so a missing grant is really gone.
-    report.withdrawn = remove_withdrawn(
-        conn, [str(hit["id"]) for hit in hits], today_eastern(now)
-    )
+    report.unlisted = hide_unlisted(conn, [str(hit["id"]) for hit in hits])
     return report
 
 
@@ -148,7 +144,7 @@ def main() -> None:
     with connect() as conn:
         report = load(conn, options.limit, options.refresh_list)
     print(f"Listed on Grants.gov: {report.listed}. Saved: {report.saved}. "
-          f"Withdrawn and removed: {report.withdrawn}. Problems: {len(report.problems)}.")
+          f"Newly hidden, no longer listed: {report.unlisted}. Problems: {len(report.problems)}.")
     for problem in report.problems:
         print("  ", problem)
     raise SystemExit(1 if report.problems else 0)

@@ -1,9 +1,32 @@
-<link rel="stylesheet" href="/static/grants/grants.css">
-<p><a href="/grants">All open grants</a></p>
-<h1>Grant matches for a professor</h1>
-<p>Each match lists the professor's own papers or past grants that made it fit, so you can check it.</p>
-<div class="card"><label for="researcher">Professor</label>
-  <select id="researcher"><option value="">Choose a professor</option></select></div>
-<p class="quiet">Ratings save only the grant and good or bad.
-They do not save who clicked or which professor was chosen.</p>
-<div id="results" aria-live="polite"></div>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Grant matches | Aggie Atlas</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/grants/grants.css">
+    <script type="module" src="/grants/matches.js"></script>
+  </head>
+  <body>
+    <nav aria-label="Main">
+      <a href="/">Research map</a>
+      <a href="/grants/">Grant finder</a>
+      <a href="/internships/">Internship map</a>
+    </nav>
+    <main>
+      <p><a href="/grants/">All open grants</a></p>
+      <h1>Grant matches for a professor</h1>
+      <p>Each match lists the professor's own papers or past grants that made it fit, so you can
+        check it.</p>
+      <div class="card">
+        <label for="researcher">Professor</label>
+        <select id="researcher"><option value="">Choose a professor</option></select>
+      </div>
+      <p class="quiet">A rating saves only the grant and good or bad. It does not save who clicked or
+        which professor was chosen.</p>
+      <div id="results" aria-live="polite"></div>
+    </main>
+    <footer><small>A student project, not an official NC A&amp;T site.</small></footer>
+  </body>
+</html>

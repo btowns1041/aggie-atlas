@@ -1,7 +1,10 @@
-.grant-filters { display: grid; gap: 0.9rem; }
+.grant-filters { display: grid; gap: .9rem; }
 @media (min-width: 40rem) { .grant-filters { grid-template-columns: 1fr 1fr; } }
-.grant-text { white-space: pre-line; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.75rem 0; }
+.grant-filters label, .card > label { display: block; font-weight: 600; }
+.grant-filters input, .grant-filters select, #researcher { box-sizing: border-box; width: 100%; }
+.grant-buttons { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; }
+.grant-title { font-size: 1.1rem; margin: 0; }
+.grant-text { white-space: pre-line; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; }
 .facts dt { font-weight: 600; }
-.facts dd { margin: 0; }
-@media (max-width: 30rem) { .facts { grid-template-columns: 1fr; } .facts dd { margin-bottom: 0.5rem; } }
+.facts dd { margin: 0; overflow-wrap: anywhere; }

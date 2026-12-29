@@ -154,6 +154,8 @@ CREATE TABLE IF NOT EXISTS opportunities (
     closes_on          date,  -- empty when Grants.gov gives no deadline
     award_floor        bigint CHECK (award_floor >= 0),
     award_ceiling      bigint CHECK (award_ceiling >= 0),
+    -- False once Grants.gov drops it, even before the deadline.
+    still_listed       boolean NOT NULL DEFAULT true,
     source_id          integer NOT NULL REFERENCES sources (id)
 );
 CREATE INDEX IF NOT EXISTS opportunities_closes_on_idx ON opportunities (closes_on);

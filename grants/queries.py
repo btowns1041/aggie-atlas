@@ -10,7 +10,7 @@ PAGE_SIZE = 25
 
 # The only definition of "open" in SQL. today comes from deadlines.today_eastern()
 # at the moment the page is viewed, not from when the grant was loaded.
-OPEN = "(o.closes_on IS NULL OR o.closes_on >= %(today)s)"
+OPEN = "o.still_listed AND (o.closes_on IS NULL OR o.closes_on >= %(today)s)"
 
 
 @dataclass(frozen=True)
