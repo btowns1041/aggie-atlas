@@ -53,3 +53,35 @@ test("postJson sends JSON, which the server's check asks for", async () => {
   assert.equal(sent.headers["Content-Type"], "application/json");
   assert.equal(sent.body, '{"name":"FAKE"}');
 });
+
+test("a plain date stays on its day in every time zone", () => {
+  assert.equal(common.showDate("2027-01-07"), "Jan 7, 2027");
+  assert.equal(common.showDate(null), "unknown date");
+});
+
+test("every outside link says it opens a new tab", () => {
+  const node = common.link("https://example.com/FAKE", "FAKE page");
+  assert.equal(node.target, "_blank");
+  assert.equal(node.textContent, "FAKE page (opens in a new tab)");
+});
+
+test("an address that is not a normal web page becomes plain text", () => {
+  for (const url of ["javascript:alert(1)", "data:text/html,x", "/local", null]) {
+    const node = common.link(url, "FAKE");
+    assert.equal(node.tag, "span");
+    assert.equal(node.href, undefined);
+    assert.equal(node.textContent, "FAKE");
+  }
+});
+
+test("a source line names the source and the day it was fetched", () => {
+  const line = common.sourceLine(
+    { url: "https://example.com", name: "FAKE <b>list</b>", fetched_at: "2026-12-01T12:00:00Z" });
+  assert.match(line.textContent,
+    /^Source: FAKE <b>list<\/b> \(opens in a new tab\), fetched Dec [12], 2026$/);
+});
+
+test("only an error notice interrupts a screen reader", () => {
+  assert.equal(common.notice("FAKE", "error").attributes.role, "alert");
+  assert.equal(common.notice("FAKE").attributes.role, undefined);
+});
