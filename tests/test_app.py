@@ -1,17 +1,24 @@
+import re
 from contextlib import contextmanager
 
 import pytest
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
 from db.connection import connect
+from web import database
 from web.app import app
-from web.routes import ratings
 
 ORIGIN = "http://localhost"
 client = TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN})
 RATING = {
     "tester_type": "student", "query": "FAKE drones", "result_type": "Researcher",
     "result_id": 1, "rating": "good",
+}
+COMPANY = {
+    "name": "FAKE Widgets", "majors": "Computer Science", "topics": "FAKE Robotics",
+    "job_page_url": "https://widgets.example/jobs", "source_url": "https://fair.example/list",
+    "last_checked_on": "2026-01-01",
 }
 
 
@@ -42,41 +49,51 @@ def test_other_host_names_are_refused():
     assert client.get("/", headers={"Host": "evil.example"}).status_code == 400
 
 
-def count_ratings(conn):
-    return conn.execute("SELECT count(*) FROM result_ratings").fetchone()[0]
+def changing_routes():
+    """Every address in the app that takes something other than a read."""
+    for route in iter_route_contexts(app.routes):
+        for method in (route.methods or set()) - {"GET", "HEAD", "OPTIONS"}:
+            yield method, re.sub(r"{[^}]*}", "1", route.path)
 
 
 @pytest.mark.parametrize("headers, status", [
     ({"Origin": "https://evil.example"}, 403),
     ({"Origin": "null"}, 403),
     ({"Origin": ""}, 403),
+    ({}, 403),
     ({"Origin": "http://localhost:3000"}, 403),
-    ({"Content-Type": "text/plain"}, 415),
+    ({"Origin": ORIGIN, "Content-Type": "text/plain"}, 415),
+    ({"Origin": ORIGIN, "Content-Type": "application/x-www-form-urlencoded"}, 415),
 ])
-def test_another_website_cannot_add_ratings(saved_db, headers, status):
-    assert client.post("/api/ratings", json=RATING, headers=headers).status_code == status
-    assert count_ratings(saved_db) == 0
-
-
-def test_a_rating_without_an_origin_is_refused(saved_db):
+def test_no_route_lets_another_website_change_anything(headers, status):
+    """New routes are checked too. A failure names the one that skips the guard."""
+    routes = sorted(changing_routes())
+    assert ("POST", "/api/ratings") in routes
     bare = TestClient(app, base_url=ORIGIN)
-    assert bare.post("/api/ratings", json=RATING).status_code == 403
-    assert count_ratings(saved_db) == 0
+    headers = {"Content-Type": "application/json", **headers}
+    answers = {
+        route: bare.request(*route, content="{}", headers=headers).status_code for route in routes
+    }
+    assert answers == dict.fromkeys(routes, status)
 
 
-def test_a_failed_save_is_not_reported_as_saved(saved_db, monkeypatch):
+@pytest.mark.parametrize("address, body, table", [
+    ("/api/ratings", RATING, "result_ratings"),
+    ("/api/internships/companies", COMPANY, "companies"),
+])
+def test_a_failed_save_is_not_reported_as_saved(saved_db, monkeypatch, address, body, table):
     @contextmanager
     def fails_when_saving():
         with connect() as conn:
             yield conn
             raise RuntimeError("FAKE failure while saving")
 
-    monkeypatch.setattr(ratings, "connect", fails_when_saving)
+    monkeypatch.setattr(database, "connect", fails_when_saving)
     quiet = TestClient(
         app, base_url=ORIGIN, headers={"Origin": ORIGIN}, raise_server_exceptions=False
     )
-    assert quiet.post("/api/ratings", json=RATING).status_code == 500
-    assert count_ratings(saved_db) == 0
+    assert quiet.post(address, json=body).status_code == 500
+    assert saved_db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
 
 
 def test_a_zero_byte_is_refused(saved_db):

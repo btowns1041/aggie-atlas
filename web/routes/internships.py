@@ -1,9 +1,4 @@
-"""Internship map routes, under /api/internships.
-
-Handlers open the connection themselves instead of using web.database.Database.
-FastAPI closes that one after the answer is sent, so a page could hear "saved"
-before the change was really saved.
-"""
+"""Internship map routes, under /api/internships."""
 
 from datetime import date
 from typing import Annotated
@@ -13,10 +8,10 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from db.connection import connect
 from internships import store
 from internships.topics import sort_typed_topics
 from internships.validate import parse_entry, split_list
+from web.database import Database
 
 router = APIRouter()
 
@@ -59,46 +54,42 @@ class CompanyForm(BaseModel):
 
 
 @router.get("/companies")
-def companies(major_id: FilterId = None, topic_id: FilterId = None) -> dict:
-    with connect() as conn:
-        return {
-            "companies": store.list_companies(conn, date.today(), major_id, topic_id),
-            "choices": store.filter_choices(conn),
-            "stale_after_days": store.STALE_AFTER_DAYS,
-        }
+def companies(db: Database, major_id: FilterId = None, topic_id: FilterId = None) -> dict:
+    return {
+        "companies": store.list_companies(db, date.today(), major_id, topic_id),
+        "choices": store.filter_choices(db),
+        "stale_after_days": store.STALE_AFTER_DAYS,
+    }
 
 
 @router.get("/companies/{company_id}")
-def company(company_id: Id) -> dict:
-    with connect() as conn:
-        found = store.get_company(conn, company_id, date.today())
-        if found is None:
-            raise HTTPException(404, "There is no company with this number.")
-        return {
-            "company": found,
-            "labs": store.labs_sharing_a_topic(conn, company_id),
-            "stale_after_days": store.STALE_AFTER_DAYS,
-        }
+def company(company_id: Id, db: Database) -> dict:
+    found = store.get_company(db, company_id, date.today())
+    if found is None:
+        raise HTTPException(404, "There is no company with this number.")
+    return {
+        "company": found,
+        "labs": store.labs_sharing_a_topic(db, company_id),
+        "stale_after_days": store.STALE_AFTER_DAYS,
+    }
 
 
 @router.get("/topic-check")
-def topic_check(typed: Annotated[str, Query(max_length=MAX_LIST_TEXT)] = "") -> dict:
+def topic_check(db: Database, typed: Annotated[str, Query(max_length=MAX_LIST_TEXT)] = "") -> dict:
     """Which typed topics match exactly, and suggestions for the others."""
-    with connect() as conn:
-        matched, unmatched = sort_typed_topics(split_list(typed), store.paper_topic_names(conn))
+    matched, unmatched = sort_typed_topics(split_list(typed), store.paper_topic_names(db))
     return {
         "matched": matched,
         "unmatched": [{"typed": name, "suggestions": found} for name, found in unmatched.items()],
     }
 
 
-def _save(form: CompanyForm, company_id: int | None) -> dict:
+def _save(db: psycopg.Connection, form: CompanyForm, company_id: int | None = None) -> dict:
     entry, problems = parse_entry(form.model_dump(), date.today())
     if entry is None:
         raise HTTPException(422, "\n".join(problems))
     try:
-        with connect() as conn:
-            return {"id": store.save_company(conn, entry, company_id)}
+        return {"id": store.save_company(db, entry, company_id)}
     except (store.NameTaken, psycopg.errors.UniqueViolation):
         raise HTTPException(409, "Another entry already has this company name.") from None
     except LookupError:
@@ -106,19 +97,18 @@ def _save(form: CompanyForm, company_id: int | None) -> dict:
 
 
 @router.post("/companies", status_code=201, dependencies=[Depends(only_from_this_app)])
-def add_company(form: CompanyForm) -> dict:
-    return _save(form, None)
+def add_company(form: CompanyForm, db: Database) -> dict:
+    return _save(db, form)
 
 
 @router.post("/companies/{company_id}", dependencies=[Depends(only_from_this_app)])
-def edit_company(company_id: Id, form: CompanyForm) -> dict:
-    return _save(form, company_id)
+def edit_company(company_id: Id, form: CompanyForm, db: Database) -> dict:
+    return _save(db, form, company_id)
 
 
 @router.post("/companies/{company_id}/checked", dependencies=[Depends(only_from_this_app)])
-def checked_today(company_id: Id) -> dict:
+def checked_today(company_id: Id, db: Database) -> dict:
     today = date.today()
-    with connect() as conn:
-        if not store.mark_checked(conn, company_id, today):
-            raise HTTPException(404, "There is no company with this number.")
+    if not store.mark_checked(db, company_id, today):
+        raise HTTPException(404, "There is no company with this number.")
     return {"last_checked_on": today}

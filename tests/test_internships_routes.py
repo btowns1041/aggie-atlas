@@ -1,17 +1,12 @@
-"""The web routes, in a small app of their own. Every company here is FAKE."""
+"""The internship routes. Every company here is FAKE."""
 
 import re
 from datetime import date
 
-import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from web.app import STATIC_DIR
-from web.routes.internships import only_from_this_app, router
+from web.app import STATIC_DIR, app
 
-app = FastAPI()
-app.include_router(router, prefix="/api/internships")
 ORIGIN = "http://localhost"
 client = TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN})
 COMPANIES = "/api/internships/companies"
@@ -65,34 +60,6 @@ def test_missing_companies_are_404(saved_db):
     assert client.get(f"{COMPANIES}/99").status_code == 404
     assert client.post(f"{COMPANIES}/99", json=FORM).status_code == 404
     assert client.post(f"{COMPANIES}/99/checked", json={}).status_code == 404
-
-
-@pytest.mark.parametrize(
-    ("headers", "status"),
-    [
-        ({"Origin": "https://evil.example"}, 403),
-        ({"Origin": "null"}, 403),
-        ({"Origin": ""}, 403),
-        ({"Origin": "http://localhost:3000"}, 403),
-        ({"Origin": "http://evil.example", "Host": "evil.example"}, 403),
-        ({"Content-Type": "text/plain"}, 415),
-        ({"Content-Type": "application/x-www-form-urlencoded"}, 415),
-    ],
-)
-def test_other_websites_cannot_change_anything(saved_db, headers, status):
-    company = add().json()["id"]
-    for address in (COMPANIES, f"{COMPANIES}/{company}", f"{COMPANIES}/{company}/checked"):
-        assert client.post(address, content="{}", headers=headers).status_code == status
-
-    saved = saved_db.execute("SELECT last_checked_on FROM companies").fetchall()
-    assert saved == [(date(2026, 1, 1),)]
-
-
-def test_every_changing_route_is_protected():
-    changing = [route for route in router.routes if route.methods - {"GET", "HEAD"}]
-    assert len(changing) == 3
-    for route in changing:
-        assert only_from_this_app in [need.dependency for need in route.dependencies]
 
 
 def test_filters_and_topic_check(saved_db):
