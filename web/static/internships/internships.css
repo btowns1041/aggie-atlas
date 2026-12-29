@@ -1,0 +1,9 @@
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.9rem; align-items: end; }
+.between { justify-content: space-between; }
+.stale {
+  background: var(--warn-back); color: var(--warn-text); border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem; font-weight: 600;
+}
+.papers { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
+#topic-check button { margin: 0.2rem 0.4rem 0.2rem 0; }
+#message:focus { outline: none; }

@@ -17,7 +17,7 @@ def raw(**changes):
         "name": "FAKE Widgets",
         "majors": "Computer Science; Biology",
         "topics": "Robotics",
-        "jobs_url": "https://widgets.example/jobs",
+        "job_page_url": "https://widgets.example/jobs",
         "source_url": "https://fair.example/list",
         "last_checked_on": "2026-12-01",
     }
@@ -76,7 +76,7 @@ def test_web_links_are_accepted(url):
         ({"name": "A" * 201}, "name is longer"),
         ({"name": "FAKE\u202e"}, "hidden character"),
         ({"majors": ";"}, "majors is missing"),
-        ({"jobs_url": "https://www.linkedin.com/company/x"}, "job board"),
+        ({"job_page_url": "https://www.linkedin.com/company/x"}, "job board"),
         ({"last_checked_on": ""}, "last_checked_on is missing"),
         ({"last_checked_on": "12/29/2026"}, "must look like"),
         ({"last_checked_on": "2026-02-30"}, "not a real date"),

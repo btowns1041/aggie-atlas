@@ -26,9 +26,7 @@ def read_companies(lines: Iterable[str], today: date) -> ReadResult:
     try:
         header = [(name or "").strip() for name in reader.fieldnames or []]
         if sorted(header) != sorted(FIELDS):
-            raise BadFile(
-                "The first line must have exactly these columns: " + ", ".join(FIELDS)
-            )
+            raise BadFile("The first line must have exactly these columns: " + ", ".join(FIELDS))
         reader.fieldnames = header
         for row in reader:
             extra = row.pop(None, None)
@@ -37,15 +35,11 @@ def read_companies(lines: Iterable[str], today: date) -> ReadResult:
             line = reader.line_num
             entry, problems = parse_entry(row, today)
             if extra:
-                problems = [
-                    "too many columns. Put quotes around any value with a comma in it"
-                ]
+                problems = ["too many columns. Put quotes around any value with a comma in it"]
             elif None in row.values():
                 problems = ["too few columns"]
             elif entry and entry.name.casefold() in seen:
-                problems = [
-                    f"same company as line {seen[entry.name.casefold()]}"
-                ]
+                problems = [f"same company as line {seen[entry.name.casefold()]}"]
             if problems or entry is None:
                 result.bad.append((line, row.get("name") or "", problems))
             else:

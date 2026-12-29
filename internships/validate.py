@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlsplit
 
-FIELDS = ("name", "majors", "topics", "jobs_url", "source_url", "last_checked_on")
+FIELDS = ("name", "majors", "topics", "job_page_url", "source_url", "last_checked_on")
 
 # Type this as the major when a company says it takes everybody.
 ALL_MAJORS = "All majors"
@@ -40,7 +40,7 @@ class CompanyEntry:
     name: str
     majors: tuple[str, ...]
     topics: tuple[str, ...]
-    jobs_url: str
+    job_page_url: str
     source_url: str
     last_checked_on: date
 
@@ -77,7 +77,7 @@ def url_problem(url: str) -> str | None:
     try:
         parts = urlsplit(url)
         host = parts.hostname
-        parts.port  # reading it raises ValueError when the port is not a number
+        _ = parts.port  # reading it raises ValueError when the port is not a number
     except ValueError:
         return "is not a valid link"
     if parts.scheme not in ("http", "https"):
@@ -124,15 +124,13 @@ def parse_entry(
         problems.append(f'majors is missing (type "{ALL_MAJORS}" if it takes everyone)')
 
     urls = {}
-    for field in ("jobs_url", "source_url"):
+    for field in ("job_page_url", "source_url"):
         url = urls[field] = (raw.get(field) or "").strip()
         problem = url_problem(url)
         if problem:
             problems.append(f"{field} {problem}")
-        elif field == "jobs_url" and _is_job_board(url):
-            problems.append(
-                "jobs_url is a job board. Use the company's own job page"
-            )
+        elif field == "job_page_url" and _is_job_board(url):
+            problems.append("job_page_url is a job board. Use the company's own job page")
 
     checked_text = (raw.get("last_checked_on") or "").strip()
     checked = None
@@ -156,7 +154,7 @@ def parse_entry(
             name=name,
             majors=lists["majors"],
             topics=lists["topics"],
-            jobs_url=urls["jobs_url"],
+            job_page_url=urls["job_page_url"],
             source_url=urls["source_url"],
             last_checked_on=checked,
         ),
