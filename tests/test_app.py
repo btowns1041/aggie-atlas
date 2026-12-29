@@ -98,6 +98,7 @@ def test_a_failed_save_is_not_reported_as_saved(saved_db, monkeypatch, address, 
 
 @pytest.mark.parametrize("address, body", [
     ("/api/ratings", {**RATING, "query": "FAKE\x00drones"}),
+    ("/api/review/researchers/1/papers/1", {"verdict": "wrong", "note": "FAKE\x00"}),
     *(("/api/internships/companies", {**COMPANY, field: "FAKE\x00"}) for field in COMPANY),
 ])
 def test_a_zero_byte_is_refused_before_saving(saved_db, address, body):

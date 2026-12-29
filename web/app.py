@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from web.guards import only_from_this_app
-from web.routes import grants, internships, ratings, research
+from web.routes import grants, internships, ratings, research, review
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -55,5 +55,6 @@ app.include_router(research.router, prefix="/api/research")
 app.include_router(grants.router, prefix="/api/grants")
 app.include_router(internships.router, prefix="/api/internships")
 app.include_router(ratings.router, prefix="/api/ratings")
+app.include_router(review.router, prefix="/api/review")
 # Last, because it answers every address the routes above did not.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True))

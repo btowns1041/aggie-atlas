@@ -66,8 +66,8 @@ A phase edits only its own files. Put tests in `tests/test_<file>.py`.
 Need a change in another phase's file? Ask that phase.
 
 Each `web/routes/<name>.py` exports a FastAPI `router`. `web/app.py` already
-includes all of them, under `/api/research`, `/api/grants`, `/api/internships` and
-`/api/ratings`, and serves `web/static/`. So `web/static/grants/index.html` opens
+includes all of them, under `/api/research`, `/api/grants`, `/api/internships`,
+`/api/ratings` and `/api/review`, and serves `web/static/`. So `web/static/grants/index.html` opens
 at `/grants/`.
 
 ## Shared code

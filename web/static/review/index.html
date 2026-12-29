@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Review | Aggie Atlas</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/review/review.css">
+    <script type="module" src="/review/review.js"></script>
+  </head>
+  <body>
+    <nav aria-label="Main">
+      <a href="/">Research map</a>
+      <a href="/grants/">Grant finder</a>
+      <a href="/internships/">Internship map</a>
+    </nav>
+    <main>
+      <h1>Review matches and papers</h1>
+      <p>A match is an outside record that might be our professor. Decide each match, then check the
+        papers it brought in. Open the source each time. This page does not know the answer.</p>
+      <p class="notice">One record can mix several people with similar names. So a confirmed record
+        can still hold papers by someone else. Check its papers one by one.</p>
+      <details open>
+        <summary>What each choice does</summary>
+        <ul>
+          <li><strong>Confirm</strong>: this record is our professor. Papers and grants already saved from it are added. New ones can then be loaded.</li>
+          <li><strong>Reject</strong>: this record is someone else. Papers and grants that no other confirmed record lists are removed from the professor.</li>
+          <li><strong>Undo</strong>: back to not decided. It removes the same papers and grants as Reject. You can confirm again to bring them back.</li>
+          <li><strong>Correct</strong>: this paper is the professor's.</li>
+          <li><strong>Wrong</strong>: this paper is someone else's. It is removed from the professor and stays out, even when papers are loaded again, until you mark it correct.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Keyboard shortcuts</summary>
+        <p>They work while a match or paper is selected, but not while you type a note.</p>
+        <ul>
+          <li><kbd>j</kbd> next, <kbd>k</kbd> back, <kbd>o</kbd> open the source</li>
+          <li>Matches: <kbd>c</kbd> confirm, <kbd>r</kbd> reject, <kbd>u</kbd> undo</li>
+          <li>Papers: <kbd>c</kbd> correct, <kbd>w</kbd> wrong, <kbd>n</kbd> write a note, <kbd>Esc</kbd> leave the note</li>
+        </ul>
+        <p>After each choice, the next one left in the same list is selected.</p>
+      </details>
+      <div class="card">
+        <label for="researcher">Professor</label>
+        <select id="researcher"><option value="">Choose a professor</option></select>
+      </div>
+      <p id="status" role="status" tabindex="-1"></p>
+      <div id="content"></div>
+    </main>
+    <footer><small>A student project, not an official NC A&amp;T site. Public information only, and every fact links to its source.</small></footer>
+  </body>
+</html>

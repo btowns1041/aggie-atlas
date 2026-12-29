@@ -1,0 +1,13 @@
+/* Every choice looks the same on purpose, so no color or size hints at an answer. */
+label { font-weight: 600; }
+#researcher, .note { display: block; width: 100%; }
+summary { padding: .5rem 0; cursor: pointer; }
+.card h2, .card h3 { margin-top: 0; }
+.card:focus { outline: 3px solid var(--blue); outline-offset: 2px; }
+.evidence { margin: .5rem 0; padding-left: 1.2rem; }
+.command { display: block; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .4rem; }
+/* Stays in view, so "saved" and errors are seen far down a long list. */
+#status { position: sticky; top: 0; z-index: 1; background: var(--back); }
+#status:not(:empty) { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .5rem; }
+#content .card { scroll-margin-top: 8rem; }
+kbd { border: 1px solid var(--line); border-radius: .25rem; padding: 0 .35rem; }

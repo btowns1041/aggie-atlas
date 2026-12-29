@@ -22,3 +22,15 @@ cp .env.example .env
 ```
 
 Tests use their own database, named by `TEST_DATABASE_URL` in `.env`.
+
+## Open the app
+
+```bash
+.venv/bin/uvicorn web.app:app
+```
+
+Then open http://127.0.0.1:8000. There is no sign-in, so keep it on this computer.
+
+To decide which suggested matches are the right person, and to check their papers, open
+http://127.0.0.1:8000/review/. No other page links to it, because it is only for the
+people who run the project.
