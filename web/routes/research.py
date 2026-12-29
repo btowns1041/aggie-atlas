@@ -8,11 +8,11 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from psycopg.rows import dict_row
 from pydantic import StringConstraints
 
-from backend.database import Database
-from backend.graph import expand, fetch_object
-from backend.reasons import build_reason, linked_grants, linked_papers
 from ontology.loader import load_ontology
 from search import ranking
+from web.database import Database
+from web.graph import expand, fetch_object
+from web.reasons import build_reason, linked_grants, linked_papers
 
 router = APIRouter()
 log = logging.getLogger(__name__)

@@ -1,5 +1,5 @@
-from backend.reasons import build_reason
 from tests.fake_research import add_fake_research
+from web.reasons import build_reason
 
 
 def test_reason_keeps_the_order_of_the_search(db):

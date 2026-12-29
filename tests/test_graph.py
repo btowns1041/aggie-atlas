@@ -1,6 +1,6 @@
-from backend.graph import LIMIT, expand
 from ontology.loader import load_ontology
 from tests.fake_research import add_fake_research
+from web.graph import LIMIT, expand
 
 ONTOLOGY = load_ontology()
 

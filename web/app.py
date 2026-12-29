@@ -1,6 +1,6 @@
 """The web server: one file of routes per phase, plus the pages.
 
-Run from the project root:  .venv/bin/uvicorn backend.app:app --reload
+Run from the project root:  .venv/bin/uvicorn web.app:app --reload
 Then open http://127.0.0.1:8000
 
 There is no sign-in, so run it only on this computer.
@@ -12,9 +12,9 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend.routes import companies, grants, ratings, research
+from web.routes import grants, internships, ratings, research
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 SECURITY_HEADERS = {
     # Scripts, styles and data may only come from this app. Even if outside text
@@ -44,7 +44,7 @@ async def add_security_headers(request: Request, call_next):
 
 app.include_router(research.router, prefix="/api/research")
 app.include_router(grants.router, prefix="/api/grants")
-app.include_router(companies.router, prefix="/api/companies")
+app.include_router(internships.router, prefix="/api/internships")
 app.include_router(ratings.router, prefix="/api/ratings")
 # Last, because it answers every address the routes above did not.
-app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True))
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True))

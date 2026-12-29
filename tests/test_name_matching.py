@@ -2,7 +2,7 @@
 
 import pytest
 
-from name_matching.scoring import OutsideRecord, Person, score_name_match
+from matching.scoring import OutsideRecord, Person, score_name_match
 
 
 @pytest.mark.skip(reason="Phase 3: Brandon writes score_name_match")

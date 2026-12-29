@@ -1,10 +1,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app import app
 from search import ranking
 from search.ranking import RankedResearcher
 from tests.fake_research import ATTACK, add_fake_research
+from web.app import app
 
 client = TestClient(app)
 
@@ -99,9 +99,9 @@ def test_pages_open():
 
 
 def test_page_scripts_never_build_html_from_text():
-    from backend.app import FRONTEND_DIR
+    from web.app import STATIC_DIR
 
-    for script in FRONTEND_DIR.glob("*.js"):
+    for script in STATIC_DIR.rglob("*.js"):
         code = "\n".join(
             line for line in script.read_text().splitlines() if not line.strip().startswith("//")
         )
