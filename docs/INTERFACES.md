@@ -76,8 +76,14 @@ at `/grants/`.
 | `loaders.sources.save_source(conn, url, name, fetched_at, license)` | returns a `source_id` |
 | `loaders.names.read_name(name)` | `first` and `last` as written, without "Jr." or "Ph.D.". Reads names only, never compares them |
 | `ontology.loader.load_ontology()` | types, labels and tables |
-| `web.database.Database` | a route argument that is a database connection |
+| `web.database.Database` | a route argument that is a database connection. Changes are saved when the route returns, before the answer is sent. A route never commits |
+| `web.guards.NoZeroByte` | every text input: `Annotated[str, NoZeroByte, ...]` |
+| `web.reasons.with_reasons(conn, matches)` | the reason behind each match, and how many had none |
 | `web/static/common.js` | `element`, `link`, `getJson`, `ratingButtons`. Never put outside text in `innerHTML` |
+
+`web/app.py` refuses POST, PUT, PATCH and DELETE requests that do not come from the
+app's own pages, on every route. A new route needs nothing extra, but a GET route
+must never change data.
 
 People and outside records, for phase 3:
 
