@@ -1,0 +1,22 @@
+/* Search, professor and link graph pages. */
+#search input { flex: 1 1 14rem; }
+#search label { font-weight: 600; }
+fieldset { border: 1px solid var(--line); border-radius: .5rem; margin: 1rem 0; }
+fieldset label { padding: .5rem .75rem .5rem 0; }
+.reason { margin: .5rem 0; padding-left: 1.2rem; }
+.reason li { margin: .5rem 0; }
+
+#picture { width: 100%; height: auto; display: block; }
+#picture line { stroke: var(--quiet); stroke-width: 1; opacity: .5; }
+#picture text { fill: var(--text); font-size: 13px; }
+#picture circle { stroke: var(--back); stroke-width: 2; fill: var(--quiet); }
+/* Too small to read on a phone. The list below has the same names. */
+@media (max-width: 37rem) { #picture text { display: none; } }
+/* Colors only help. The key and the list below the picture say the same in words. */
+.dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; margin-right: .3rem; background: var(--quiet); }
+#picture .Researcher, .dot.Researcher { fill: var(--blue); background: var(--blue); }
+#picture .Paper, .dot.Paper { fill: light-dark(#b4690e, #f0b35e); background: light-dark(#b4690e, #f0b35e); }
+#picture .Grant, .dot.Grant { fill: light-dark(#2f7d4f, #7fd0a0); background: light-dark(#2f7d4f, #7fd0a0); }
+#picture .Topic, .dot.Topic { fill: light-dark(#8a3f8f, #dc9fe0); background: light-dark(#8a3f8f, #dc9fe0); }
+#picture .Company, .dot.Company { fill: light-dark(#a3221c, #ff9d95); background: light-dark(#a3221c, #ff9d95); }
+.card h2 { margin-top: 0; }

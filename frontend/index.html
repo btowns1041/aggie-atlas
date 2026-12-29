@@ -5,17 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Research map | Aggie Atlas</title>
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/research.css">
+    <script type="module" src="/research.js"></script>
   </head>
   <body>
     <nav aria-label="Main">
-      <a href="/">Research map</a>
+      <a href="/" aria-current="page">Research map</a>
       <a href="/grants.html">Grant finder</a>
       <a href="/companies.html">Internship map</a>
     </nav>
     <main>
-      <h1>Research map</h1>
-      <p>Not built yet.</p>
+      <h1>Find a lab that fits you</h1>
+      <p>Type what you are interested in. You get up to five professors, each with papers or grants you can check.</p>
+      <form id="search" role="search">
+        <label for="interest">Your interest</label>
+        <div class="row">
+          <input id="interest" name="q" type="search" required maxlength="500" autocomplete="off" aria-describedby="interest-help">
+          <button class="main">Search</button>
+        </div>
+        <p id="interest-help" class="quiet">Use a topic, such as "drones". If you rate a result, your words are saved with the rating, so leave out names and personal details.</p>
+      </form>
+      <fieldset id="tester" hidden>
+        <legend>Rating results? Choose which you are</legend>
+        <div class="row">
+          <label class="row"><input type="radio" name="tester" value="student"> Student</label>
+          <label class="row"><input type="radio" name="tester" value="professor"> Professor</label>
+        </div>
+      </fieldset>
+      <p id="status" role="status"></p>
+      <div id="results"></div>
     </main>
-    <footer><small>A student project, not an official NC A&amp;T site.</small></footer>
+    <footer><small>A student project, not an official NC A&amp;T site. Public information only, and every fact links to its source.</small></footer>
   </body>
 </html>
