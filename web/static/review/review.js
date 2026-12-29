@@ -25,12 +25,12 @@ const amount = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
 const countDone = (list) => list.filter((item) => item.done).length;
 
 // The choice in the list of professors, with progress: "matches 1 of 3, papers 12 of 38"
-function showProgress(option, { name, department }, matches, papers) {
+function showProgress(option, name, department, matches, papers) {
   option.textContent = `${name} (${department}): matches ${matches}, papers ${papers}`;
 }
 
 function matchItem(match) {
-  const links = `${amount(match.papers_linked, "paper")} and ${amount(match.grants_linked, "grant")}`;
+  const links = `${amount(match.papers_to_remove, "paper")} and ${amount(match.grants_to_remove, "grant")}`;
   const decided = match.status !== "suggested";
   return {
     key: `match-${match.id}`,
@@ -45,7 +45,7 @@ function matchItem(match) {
       el("ul", { class: "evidence" }, match.evidence.map((line) => el("li", {}, line.trim()))),
       sourceLine(match.source),
       el("p", { class: "quiet" }, match.status === "confirmed"
-        ? `Reject or Undo removes up to ${links} from this professor. `
+        ? `Reject or Undo removes ${links} from this professor. `
           + "A paper stays if another confirmed record lists it."
         : "This record gives this professor no papers or grants now."),
     ],
@@ -221,7 +221,7 @@ async function load() {
   const found = data.matches.map(matchItem);
   const papers = data.papers.map((paper) => paperItem(paper, id));
   items = [...found, ...papers];
-  showProgress(select.selectedOptions[0], data.researcher,
+  showProgress(select.selectedOptions[0], data.researcher.name, data.researcher.department,
     `${countDone(found)} of ${found.length}`, `${countDone(papers)} of ${papers.length}`);
   content.replaceChildren(
     section("Matches", found, "decided", "No suggested matches for this professor yet."),
@@ -252,9 +252,10 @@ window.addEventListener("popstate", readAddress);
 try {
   const people = await getJson("/api/review/researchers");
   for (const person of people) {
-    const option = el("option", { value: person.id });
-    showProgress(option, person, `${person.matches.done} of ${person.matches.total}`,
-      `${person.papers.done} of ${person.papers.total}`);
+    const option = el("option", { value: person.researcher_id });
+    showProgress(option, person.researcher, person.department,
+      `${person.matches_decided} of ${person.matches_total}`,
+      `${person.papers_checked} of ${person.papers_total}`);
     select.append(option);
   }
   if (people.length) readAddress();

@@ -53,15 +53,15 @@ def test_records_keep_their_order_and_the_score_stays_hidden(saved_db, person):
 
 
 def test_the_page_says_what_a_rejection_removes_and_then_that_is_removed(person, loaded):
-    linked = [(m["papers_linked"], m["grants_linked"]) for m in look(person)["matches"]]
-    assert linked == [(1, 0), (0, 1)]
+    counts = [(m["papers_to_remove"], m["grants_to_remove"]) for m in look(person)["matches"]]
+    assert counts == [(1, 0), (0, 1)]
     assert decide(loaded["match"], "rejected").json() == {"papers_removed": 1, "grants_removed": 0}
     assert decide(loaded["award"], "rejected").json() == {"papers_removed": 0, "grants_removed": 1}
     after = look(person)
     assert after["papers"] == []
     assert [m["status"] for m in after["matches"]] == ["rejected", "rejected"]
-    linked = [(m["papers_linked"], m["grants_linked"]) for m in after["matches"]]
-    assert linked == [(0, 0), (0, 0)]
+    counts = [(m["papers_to_remove"], m["grants_to_remove"]) for m in after["matches"]]
+    assert counts == [(0, 0), (0, 0)]
 
 
 def test_a_decision_can_be_undone(saved_db, person):
@@ -111,8 +111,8 @@ def test_progress(saved_db, person, loaded):
     add_match(saved_db, person, "A2")
     check(person, loaded["paper"], verdict="correct")
     row = client.get("/api/review/researchers").json()[0]
-    assert row["matches"] == {"done": 2, "total": 3}
-    assert row["papers"] == {"done": 1, "total": 1}
+    assert (row["matches_decided"], row["matches_total"]) == (2, 3)
+    assert (row["papers_checked"], row["papers_total"]) == (1, 1)
 
 
 @pytest.mark.parametrize("status", ["maybe", "", None])
