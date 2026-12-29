@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from labeling.records import Outside, Pair, Researcher, pair_from_dict, pair_to_dict
+from loaders.names import read_name
 
 TRAIN, TEST = "train", "test"
 
@@ -38,42 +39,22 @@ PAIRS_PER_RULE = {
     "random": 2,
 }
 
-# Endings such as "Jr." or ", Ph.D." are not part of the name.
-ENDING_AFTER_COMMA = re.compile(r",\s*(ph\.?\s?d|m\.?d|p\.?e|jr|sr|ii|iii|iv)\b\.?")
-ENDING_AT_END = re.compile(r"\s(ph\.?\s?d|jr|sr|ii|iii|iv)\.?\s*$")
 
-
-def _name_words(name: str) -> list[str]:
-    """Lowercase words without accents or endings: 'José Díaz, Jr.' -> jose, diaz."""
-    plain = unicodedata.normalize("NFKD", name)
-    plain = "".join(c for c in plain if not unicodedata.combining(c)).lower()
-
-    plain = ENDING_AT_END.sub("", ENDING_AFTER_COMMA.sub("", plain))
-
-    def words(text: str) -> list[str]:
-        text = re.sub("['\u2019]", "", text)
-        text = re.sub("[\u2010\u2011]", "-", text)
-        text = "".join(c if c.isalnum() or c == "-" else " " for c in text)
-        return [word.strip("-") for word in text.split() if word.strip("-")]
-
-    parts = [words(part) for part in plain.split(",")]
-    parts = [part for part in parts if part]
-    if len(parts) > 1:  # "Last, First" becomes "First Last"
-        return parts[1] + parts[0]
-    return parts[0] if parts else []
+def _plain(text: str) -> str:
+    """Lowercase, without accents or apostrophes, and with one kind of hyphen."""
+    letters = unicodedata.normalize("NFKD", text)
+    text = "".join(c for c in letters if not unicodedata.combining(c)).lower()
+    return re.sub("\u2010", "-", re.sub("['\u2019]", "", text))
 
 
 def last_name_parts(name: str) -> set[str]:
-    """The last word, split on hyphens: 'Ana Diaz-Smith' -> {diaz, smith}."""
-    words = _name_words(name)
-    return {p for p in words[-1].split("-") if p} if words else set()
+    """The last name, split on hyphens: 'Ana Diaz-Smith' -> {diaz, smith}."""
+    return {part for part in _plain(read_name(name).last).split("-") if part}
 
 
 def _initials(name: str) -> tuple[str, str]:
-    words = _name_words(name)
-    if not words:
-        return ("", "")
-    return (words[0][0], words[-1][0])
+    first, last = read_name(name)
+    return (_plain(first)[:1], _plain(last)[:1])
 
 
 def pick_rule(researcher_name: str, outside_name: str) -> str:
@@ -109,8 +90,7 @@ def assign_groups(
     groups = dict(existing or {})
     families: dict[str, set[str]] = {}
     for person in researchers:
-        words = _name_words(person.name)
-        family = words[-1].split("-")[-1] if words else person.key
+        family = _plain(read_name(person.name).last).split("-")[-1] or person.key
         families.setdefault(family, set()).add(person.key)
 
     everyone = set(groups).union(*families.values())

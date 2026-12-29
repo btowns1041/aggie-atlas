@@ -57,7 +57,8 @@ def test_initials_joined_by_dots_do_not_damage_the_last_name():
 
 def test_pair_ids_are_stable_and_different():
     first, second = OUTSIDE[0], OUTSIDE[1]
-    assert make_pair_id(PEOPLE[0], first) == make_pair_id(PEOPLE[0], first)
+    # Written out, because labels and the pairs file already use these IDs.
+    assert make_pair_id(PEOPLE[0], first) == "5d579029ea838c1d"
     assert make_pair_id(PEOPLE[0], first) != make_pair_id(PEOPLE[0], second)
 
 
