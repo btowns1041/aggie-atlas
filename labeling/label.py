@@ -6,9 +6,11 @@ Each answer is saved right away. Quit at any time and run it again to go on.
 import argparse
 import unicodedata
 from collections.abc import Callable
-from pathlib import Path
 
-from labeling import LABELS_FILE, PAIRS_FILE
+import psycopg
+
+from db.connection import connect
+from labeling import pairs_file
 from labeling.labels import read_labels, save_label
 from labeling.pairs import read_pairs
 from labeling.records import Outside, Pair, Researcher, Work
@@ -99,14 +101,15 @@ def show_pair(pair: Pair) -> str:
 
 
 def run(
+    conn: psycopg.Connection,
     pairs: list[Pair],
-    labels_path: Path,
     labeled_by: str,
     ask: Callable[[str], str] = input,
     show: Callable[[str], None] = print,
 ) -> int:
     """Ask about every pair without a label. Returns how many answers were saved."""
-    done = read_labels(labels_path)
+    done = read_labels(conn)
+    conn.commit()  # do not hold the database while waiting for a person
     # Pair IDs are hashes, so this order mixes easy and hard pairs.
     todo = sorted((p for p in pairs if p.pair_id not in done), key=lambda p: p.pair_id)
     show(f"{len(pairs) - len(todo)} of {len(pairs)} pairs are labeled. {HELP}")
@@ -127,29 +130,29 @@ def run(
                 show("This is the first pair of this session.")
             position = max(0, position - 1)
         elif answer in KEYS:
-            save_label(labels_path, pair.pair_id, KEYS[answer], labeled_by)
+            save_label(conn, pair, KEYS[answer], labeled_by)
+            conn.commit()
             saved += 1
             position += 1
         else:
             show(f"Not saved. {HELP}")
 
-    show(f"\nSaved {saved} answers in {labels_path}.")
+    show(f"\nSaved {saved} answers.")
     return saved
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Label pairs of records by hand.")
     parser.add_argument("--by", required=True, help="who is labeling, such as initials")
-    parser.add_argument("--pairs", type=Path, default=PAIRS_FILE)
-    parser.add_argument("--labels", type=Path, default=LABELS_FILE)
     args = parser.parse_args()
 
     if not args.by.strip():
         parser.error("--by cannot be empty")
-    pairs = read_pairs(args.pairs)
+    pairs = read_pairs(pairs_file())
     if not pairs:
         parser.exit(1, "There are no pairs yet. Run: python -m labeling.make_pairs\n")
-    run(pairs, args.labels, args.by)
+    with connect() as conn:
+        run(conn, pairs, args.by)
 
 
 if __name__ == "__main__":

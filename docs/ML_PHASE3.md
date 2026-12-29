@@ -20,8 +20,8 @@ several people. Your function gives each pair a score from 0 (different people) 
 4. `.venv/bin/python -m labeling.make_pairs --search`
 5. `.venv/bin/python -m labeling.label --by YOUR_INITIALS`
 
-Labels are saved in `labeling/files/labels.csv` and pairs in
-`labeling/files/pairs.jsonl`. Commit both, or they are lost with this folder.
+Labels are saved in the `match_labels` table. For a backup copy, run
+`.venv/bin/python -m labeling.export_labels labels.csv`.
 
 Quit labeling at any time with `q` and run it again to go on. Use "unsure" when
 the evidence does not settle it. A guess makes your measurements wrong.
@@ -34,8 +34,9 @@ the evidence does not settle it. A guess makes your measurements wrong.
 - `record` has `system` ("openalex" or "nsf"), `name`, and `evidence`, a
   dictionary described in `docs/INTERFACES.md`. Evidence is often missing.
 
-Get labeled pairs with `load_labeled_pairs("train")` from `labeling/dataset.py`.
-Each has `person`, `record`, `is_same` and a `pair_id`. Unsure pairs are left out.
+Get labeled pairs with `load_labeled_pairs(conn, "train")` from
+`labeling/dataset.py`, where `conn` comes from `connect()` in `db/connection.py`.
+Each has `person`, `record` and `is_same`. Unsure pairs are left out.
 
 ## Ideas to read about
 

@@ -3,6 +3,16 @@
 from dataclasses import asdict, dataclass
 
 
+def researcher_key(name: str, department: str) -> str:
+    """Stays the same when the database is rebuilt, unlike the table's id."""
+    return f"{name}|{department}"
+
+
+def outside_key(system: str, outside_id: str, name: str) -> str:
+    # An NSF award number covers several people, so the name is needed too.
+    return f"{system}|{outside_id}|{name}" if system == "nsf" else f"{system}|{outside_id}"
+
+
 @dataclass(frozen=True)
 class Work:
     """A paper, shown as evidence."""
@@ -23,8 +33,7 @@ class Researcher:
 
     @property
     def key(self) -> str:
-        """Stays the same when the database is rebuilt, unlike the table's id."""
-        return f"{self.name}|{self.department}"
+        return researcher_key(self.name, self.department)
 
 
 @dataclass(frozen=True)
@@ -39,8 +48,7 @@ class Outside:
 
     @property
     def key(self) -> str:
-        # An NSF award number covers several people, so the name is needed too.
-        return f"{self.system}|{self.outside_id}|{self.name}"
+        return outside_key(self.system, self.outside_id, self.name)
 
 
 @dataclass(frozen=True)

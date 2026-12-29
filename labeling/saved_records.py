@@ -3,7 +3,7 @@
 import psycopg
 from psycopg.rows import dict_row
 
-from labeling.records import Outside, Researcher, Work
+from labeling.records import Outside, Researcher, Work, researcher_key
 
 PAPERS_SHOWN = 5
 
@@ -55,3 +55,15 @@ def read_outside_records(conn: psycopg.Connection) -> list[Outside]:
         " ORDER BY m.outside_system, m.outside_id, m.outside_name, m.id"
     ).fetchall()
     return [outside(*row) for row in rows]
+
+
+def read_award_names(conn: psycopg.Connection) -> dict[tuple[str, str], str]:
+    """{(researcher key, award number): the one name saved for that award}"""
+    rows = conn.execute(
+        "SELECT r.name, r.department, m.outside_id, m.outside_name FROM name_matches m"
+        " JOIN researchers r ON r.id = m.researcher_id WHERE m.outside_system = 'nsf'"
+    )
+    return {
+        (researcher_key(name, department), award): outside_name
+        for name, department, award, outside_name in rows
+    }

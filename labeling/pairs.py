@@ -89,9 +89,13 @@ def _hash(*parts: str) -> str:
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
+def pair_id_from_keys(researcher_key: str, outside_key: str) -> str:
+    return _hash(researcher_key, outside_key)[:16]
+
+
 def make_pair_id(researcher: Researcher, outside: Outside) -> str:
     """The same two records always get the same ID."""
-    return _hash(researcher.key, outside.key)[:16]
+    return pair_id_from_keys(researcher.key, outside.key)
 
 
 def assign_groups(
@@ -142,16 +146,27 @@ def make_pairs(
     researchers: list[Researcher],
     outside_records: list[Outside],
     existing: Iterable[Pair] = (),
+    known_groups: dict[str, str] | None = None,
+    award_names: dict[tuple[str, str], str] | None = None,
 ) -> list[Pair]:
     """Return the existing pairs, unchanged, followed by any new ones.
 
     One outside record is never used in both groups. Otherwise a training pair
     could give away the answer to a test pair.
+
+    known_groups  {researcher key: group} for people who already have labels
+    award_names   {(researcher key, award number): name} already in the database,
+                  which holds only one person per award for each researcher
     """
     pairs = list(existing)
     seen = {pair.pair_id for pair in pairs}
     used = Counter((pair.researcher.key, pair.rule) for pair in pairs)
-    groups = assign_groups(researchers, {pair.researcher.key: pair.group for pair in pairs})
+    groups = {pair.researcher.key: pair.group for pair in pairs}
+    groups = assign_groups(researchers, groups | (known_groups or {}))
+    names = dict(award_names or {})
+    for pair in pairs:
+        if pair.outside.system == "nsf":
+            names[pair.researcher.key, pair.outside.outside_id] = pair.outside.name
     outside_group = {pair.outside.key: pair.group for pair in pairs}
 
     # Work rule by rule, so the hardest pairs get first pick of the records.
@@ -167,8 +182,13 @@ def make_pairs(
                     break
                 if pair_id in seen:
                     continue
+                award = (person.key, other.outside_id)
+                if other.system == "nsf" and names.get(award, other.name) != other.name:
+                    continue
                 if outside_group.setdefault(other.key, group) != group:
                     continue
+                if other.system == "nsf":
+                    names[award] = other.name
                 pairs.append(Pair(pair_id, group, rule, person, other))
                 seen.add(pair_id)
                 used[person.key, rule] += 1

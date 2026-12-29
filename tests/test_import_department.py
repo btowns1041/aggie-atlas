@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from labeling import FILES
+from labeling import DEPARTMENT_TEMPLATE
 from labeling.import_department import BadFile, import_department, read_professors
 
 HEADER = "name,department,profile_url,source_url,fetched_on\n"
@@ -22,7 +22,7 @@ def write(tmp_path):
 
 
 def test_the_template_has_the_right_columns_and_no_people():
-    assert read_professors(FILES / "department_template.csv") == []
+    assert read_professors(DEPARTMENT_TEMPLATE) == []
 
 
 def test_importing_twice_saves_each_professor_once(db, write):

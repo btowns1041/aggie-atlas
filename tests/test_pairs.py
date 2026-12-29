@@ -127,3 +127,17 @@ def test_many_nsf_awards_do_not_crowd_out_openalex():
     systems = [pair.outside.system for pair in make_pairs([person], awards + authors)]
     assert systems.count("openalex") == 2
     assert systems.count("nsf") == PAIRS_PER_RULE["same_last_same_initial"] - 2
+
+
+def test_one_award_gives_each_researcher_only_one_name():
+    person = fake_researcher("Zed Fakeman")
+    award = [fake_nsf("123", "Zed Fakeman"), fake_nsf("123", "Ann Fakeman")]
+    assert [p.outside.name for p in make_pairs([person], award)] == ["Zed Fakeman"]
+    saved = {(person.key, "123"): "Ann Fakeman"}
+    pairs = make_pairs([person], award, award_names=saved)
+    assert [p.outside.name for p in pairs] == ["Ann Fakeman"]
+
+
+def test_groups_from_saved_labels_win_when_the_pairs_file_is_lost():
+    known = {person.key: TEST for person in PEOPLE}
+    assert {p.group for p in make_pairs(PEOPLE, OUTSIDE, known_groups=known)} == {TEST}

@@ -2,6 +2,11 @@
 
 from pathlib import Path
 
-FILES = Path(__file__).resolve().parent / "files"
-PAIRS_FILE = FILES / "pairs.jsonl"
-LABELS_FILE = FILES / "labels.csv"
+from loaders.fetch import data_dir
+
+DEPARTMENT_TEMPLATE = Path(__file__).resolve().parent / "files" / "department_template.csv"
+
+
+def pairs_file() -> Path:
+    """In the shared data folder, so it outlives a phase's worktree."""
+    return data_dir() / "labeling" / "pairs.jsonl"

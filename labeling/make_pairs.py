@@ -16,10 +16,16 @@ from pathlib import Path
 import psycopg
 
 from db.connection import connect
-from labeling import PAIRS_FILE
+from labeling import pairs_file
+from labeling.labels import read_labels
 from labeling.pairs import make_pairs, read_pairs, write_pairs
 from labeling.records import Pair, Work
-from labeling.saved_records import PAPERS_SHOWN, read_outside_records, read_researchers
+from labeling.saved_records import (
+    PAPERS_SHOWN,
+    read_award_names,
+    read_outside_records,
+    read_researchers,
+)
 from loaders import nsf, openalex
 from loaders.fetch import FetchError
 
@@ -53,7 +59,13 @@ def add_papers(pairs: list[Pair], fetch_papers: Callable[..., list[dict]]) -> li
 def update_pairs_file(conn: psycopg.Connection, path: Path) -> tuple[int, list[Pair]]:
     """Add new pairs to the file. Returns how many were new, and all of them."""
     existing = read_pairs(path)
-    pairs = make_pairs(read_researchers(conn), read_outside_records(conn), existing)
+    pairs = make_pairs(
+        read_researchers(conn),
+        read_outside_records(conn),
+        existing,
+        known_groups={label.researcher_key: label.group for label in read_labels(conn).values()},
+        award_names=read_award_names(conn),
+    )
     new = add_papers(pairs[len(existing) :], openalex.fetch_author_papers)
     if new:
         write_pairs(path, existing + new)
@@ -63,18 +75,18 @@ def update_pairs_file(conn: psycopg.Connection, path: Path) -> tuple[int, list[P
 def main() -> None:
     parser = argparse.ArgumentParser(description="Choose pairs of records to label.")
     parser.add_argument("--search", action="store_true", help="look everyone up first")
-    parser.add_argument("--pairs", type=Path, default=PAIRS_FILE)
     args = parser.parse_args()
+    path = pairs_file()
     try:
         with connect() as conn:
             if args.search:
                 search_everyone(conn)
                 conn.commit()
-            added, pairs = update_pairs_file(conn, args.pairs)
+            added, pairs = update_pairs_file(conn, path)
     except (FetchError, openalex.LoaderError) as error:
         parser.exit(1, f"Stopped: {error}\nRun it again later. Saved answers are reused.\n")
 
-    print(f"{added} new pairs, {len(pairs)} in total, in {args.pairs}")
+    print(f"{added} new pairs, {len(pairs)} in total, in {path}")
     for title, counts in (
         ("Picked by", Counter(pair.rule for pair in pairs)),
         ("Group", Counter(pair.group for pair in pairs)),

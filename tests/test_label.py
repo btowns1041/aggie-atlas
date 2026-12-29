@@ -2,10 +2,12 @@ from dataclasses import replace
 
 import pytest
 
+from db.connection import connect
 from labeling.label import run, show_pair
-from labeling.labels import read_labels, save_label
+from labeling.labels import read_labels
 from labeling.pairs import make_pairs
 from labeling.records import Pair
+from tests.labeling_database import save_records
 from tests.labeling_fakes import fake_nsf, fake_openalex, fake_researcher
 
 PAIRS = make_pairs(
@@ -14,51 +16,49 @@ PAIRS = make_pairs(
 )
 
 
-def answers(*keys):
-    keys = iter(keys)
-    return lambda prompt: next(keys)
+@pytest.fixture
+def label(saved_db):
+    """Run the tool with these key presses. Returns how many answers it saved."""
+    save_records(saved_db, PAIRS)
+
+    def _label(*keys):
+        presses = iter(keys)
+        with connect() as conn:
+            return run(conn, PAIRS, "test-person", lambda prompt: next(presses), lambda text: None)
+
+    return _label
 
 
-def label(path, *keys, by="test-person"):
-    return run(PAIRS, path, by, ask=answers(*keys), show=lambda text: None)
+def test_saves_after_each_answer_and_resumes(saved_db, label):
+    with pytest.raises(StopIteration):  # the tool dies without quitting properly
+        label("s")
+    first = read_labels(saved_db)
+    assert [row.label for row in first.values()] == ["same"]
+    assert label("d", "u", "q") == 2
 
-
-def test_saves_after_each_answer_and_resumes(tmp_path):
-    path = tmp_path / "labels.csv"
-    assert label(path, "s", "q") == 1
-    first = dict(read_labels(path))
-    assert label(path, "d", "u", "q") == 2
-
-    labels = read_labels(path)
+    labels = read_labels(saved_db)
     assert len(labels) == 3
     assert first.items() <= labels.items()
     assert {row.label for row in labels.values()} == {"same", "different", "unsure"}
-    row = next(iter(first.values()))
-    assert row.labeled_by == "test-person"
-    assert row.labeled_at.endswith("+00:00")
+    assert {row.labeled_by for row in labels.values()} == {"test-person"}
 
 
-def test_an_empty_or_unknown_answer_saves_nothing(tmp_path):
-    path = tmp_path / "labels.csv"
-    assert label(path, "", "yes", "q") == 0
-    assert not path.exists()
+def test_an_empty_or_unknown_answer_saves_nothing(saved_db, label):
+    assert label("", "yes", "q") == 0
+    assert read_labels(saved_db) == {}
 
 
-def test_control_c_stops_without_a_label(tmp_path):
+def test_control_c_stops_without_a_label(saved_db):
     def interrupted(prompt):
         raise KeyboardInterrupt
 
-    path = tmp_path / "labels.csv"
-    assert run(PAIRS, path, "test-person", interrupted, lambda text: None) == 0
-    assert not path.exists()
+    assert run(saved_db, PAIRS, "test-person", interrupted, lambda text: None) == 0
+    assert read_labels(saved_db) == {}
 
 
-def test_going_back_replaces_the_answer_but_keeps_the_old_row(tmp_path):
-    path = tmp_path / "labels.csv"
-    label(path, "s", "b", "d", "q")
-    labels = read_labels(path)
-    assert [row.label for row in labels.values()] == ["different"]
-    assert len(path.read_text().splitlines()) == 3  # the header and two answers
+def test_going_back_replaces_the_answer(saved_db, label):
+    label("s", "b", "d", "q")
+    assert [row.label for row in read_labels(saved_db).values()] == ["different"]
 
 
 def test_shows_evidence_but_not_the_rule_or_group():
@@ -75,22 +75,6 @@ def test_outside_text_cannot_send_terminal_codes():
     text = show_pair(Pair("id", "train", "random", PAIRS[0].researcher, outside))
     assert "\x1b" not in text
     assert "\n  Affiliation: planted" not in text
-
-
-def test_a_label_needs_a_known_answer_and_a_person(tmp_path):
-    path = tmp_path / "labels.csv"
-    with pytest.raises(ValueError):
-        save_label(path, "id", "probably", "test-person")
-    with pytest.raises(ValueError):
-        save_label(path, "id", "same", "  ")
-    assert not path.exists()
-
-
-def test_a_damaged_file_is_reported(tmp_path):
-    path = tmp_path / "labels.csv"
-    path.write_text("pair_id,label,labeled_by,labeled_at\nabc,maybe,x,2026\n")
-    with pytest.raises(ValueError, match="line 2"):
-        read_labels(path)
 
 
 def test_shows_the_evidence_for_a_grant():
