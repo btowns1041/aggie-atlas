@@ -12,6 +12,7 @@ from ontology.loader import load_ontology
 from search import ranking
 from web.database import Database
 from web.graph import expand, fetch_object
+from web.guards import NoZeroByte
 from web.reasons import build_reason, linked_grants, linked_papers
 
 router = APIRouter()
@@ -22,7 +23,7 @@ MAX_RESULTS = 5
 ObjectId = Annotated[int, Path(gt=0, lt=2**31)]
 # 500 is also the longest query that a rating can store.
 Interest = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500), Query()
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500), NoZeroByte, Query()
 ]
 
 

@@ -64,8 +64,8 @@ def test_never_more_than_five_results(saved_db, ranked):
     assert len(body["results"]) == 5
 
 
-@pytest.mark.parametrize("query", ["", "   ", "x" * 501])
-def test_empty_and_huge_searches_are_refused(query):
+@pytest.mark.parametrize("query", ["", "   ", "x" * 501, "FAKE\x00drones"])
+def test_unusable_searches_are_refused(query):
     assert client.get("/api/research/search", params={"q": query}).status_code == 422
 
 

@@ -24,7 +24,9 @@ SECURITY_HEADERS = {
         "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # Tells other sites nothing. "no-referrer" would also hide where our own forms
+    # come from, and web/guards.py checks that.
+    "Referrer-Policy": "same-origin",
 }
 
 # The automatic docs pages load scripts from another site, which we do not allow.
