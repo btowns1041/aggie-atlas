@@ -16,11 +16,10 @@ import warnings
 from datetime import date, datetime
 
 import psycopg
-from psycopg.types.json import Jsonb
 
 from db.connection import connect
 from loaders.fetch import FetchError, fetch_json
-from loaders.matches import link_grants, list_matches
+from loaders.matches import link_grants, list_matches, suggest
 from loaders.names import read_name
 from loaders.sources import save_source
 
@@ -164,14 +163,9 @@ def find_candidates(conn: psycopg.Connection, researcher_id: int, refresh: bool 
             "investigators": [person for person, _ in people],
             "nsf_person_id": award["piId"] if role == "lead" else None,
         }
-        conn.execute(
-            "INSERT INTO name_matches"
-            " (researcher_id, outside_system, outside_id, outside_name, evidence, source_id)"
-            " VALUES (%s, 'nsf', %s, %s, %s, %s)"
-            " ON CONFLICT (researcher_id, outside_system, outside_id) DO UPDATE SET"
-            " outside_name = EXCLUDED.outside_name, evidence = EXCLUDED.evidence,"
-            " source_id = EXCLUDED.source_id",
-            (researcher_id, award["id"], name, Jsonb(evidence), _save_award_source(conn, award)),
+        source_id = _save_award_source(conn, award)
+        suggest(
+            conn, researcher_id, "nsf", award["id"], name, evidence, source_id, award["fetched_at"]
         )
         count += 1
     return count

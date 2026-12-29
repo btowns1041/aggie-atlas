@@ -6,9 +6,11 @@ plain data and do not commit.
 
 import functools
 from dataclasses import dataclass
+from datetime import datetime
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 
 class MatchError(Exception):
@@ -82,6 +84,36 @@ def get_researcher(conn: psycopg.Connection, researcher_id: int) -> dict:
     if row is None:
         raise MatchError(f"There is no researcher with id {researcher_id}.")
     return row
+
+
+def suggest(
+    conn: psycopg.Connection,
+    researcher_id: int,
+    system: str,
+    outside_id: str,
+    outside_name: str,
+    evidence: dict,
+    source_id: int,
+    fetched_at: datetime,
+) -> bool:
+    """Save an outside record that might be this researcher. True if it is new.
+
+    A record suggested before gets the newer evidence. Its status, score and
+    decision time never change here, and an older answer changes nothing.
+    """
+    row = conn.execute(
+        "INSERT INTO name_matches"
+        " (researcher_id, outside_system, outside_id, outside_name, evidence, source_id)"
+        " VALUES (%s, %s, %s, %s, %s, %s)"
+        " ON CONFLICT (researcher_id, outside_system, outside_id) DO UPDATE SET"
+        " outside_name = EXCLUDED.outside_name, evidence = EXCLUDED.evidence,"
+        " source_id = EXCLUDED.source_id"
+        " WHERE (SELECT s.fetched_at FROM sources s WHERE s.id = EXCLUDED.source_id) <= %s"
+        # Postgres sets xmax only on a row that was there before.
+        " RETURNING xmax = 0",
+        (researcher_id, system, outside_id, outside_name, Jsonb(evidence), source_id, fetched_at),
+    ).fetchone()
+    return row is not None and row[0]
 
 
 def list_matches(

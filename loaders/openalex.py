@@ -18,11 +18,10 @@ from datetime import datetime
 
 import psycopg
 from dotenv import load_dotenv
-from psycopg.types.json import Jsonb
 
 from db.connection import ENV_FILE, connect
 from loaders.fetch import Fetched, FetchError, fetch_json
-from loaders.matches import link_papers, list_matches
+from loaders.matches import link_papers, list_matches, suggest
 from loaders.names import read_name
 from loaders.sources import save_source
 
@@ -113,13 +112,11 @@ def find_candidates(
         spending or Spending(),
     )
     summary = CandidateSummary(name, found=len(authors), total=total)
-    before = _count_suggestions(conn, researcher_id)
     for author, fetched_at in authors:
         if author.get("display_name"):
-            _save_candidate(conn, researcher_id, author, fetched_at)
+            summary.new += _save_candidate(conn, researcher_id, author, fetched_at)
         else:
             summary.no_name += 1
-    summary.new = _count_suggestions(conn, researcher_id) - before
     return summary
 
 
@@ -275,17 +272,9 @@ def _researcher_ids(conn: psycopg.Connection, researcher_id: int | None) -> list
     return [row[0] for row in conn.execute("SELECT id FROM researchers ORDER BY id")]
 
 
-def _count_suggestions(conn: psycopg.Connection, researcher_id: int) -> int:
-    return conn.execute(
-        "SELECT count(*) FROM name_matches"
-        " WHERE researcher_id = %s AND outside_system = 'openalex'",
-        (researcher_id,),
-    ).fetchone()[0]
-
-
 def _save_candidate(
     conn: psycopg.Connection, researcher_id: int, author: dict, fetched_at: datetime
-) -> None:
+) -> bool:
     author_id = _short_id(author["id"])
     evidence = {
         "other_names": author.get("display_name_alternatives") or [],
@@ -300,17 +289,15 @@ def _save_candidate(
     source_id = save_source(
         conn, f"https://openalex.org/{author_id}", "OpenAlex", fetched_at, LICENSE
     )
-    # A rerun never touches status, score or decided_at. The last line keeps an
-    # old saved answer from replacing newer evidence.
-    conn.execute(
-        "INSERT INTO name_matches"
-        " (researcher_id, outside_system, outside_id, outside_name, evidence, source_id)"
-        " VALUES (%s, 'openalex', %s, %s, %s, %s)"
-        " ON CONFLICT (researcher_id, outside_system, outside_id) DO UPDATE SET"
-        " outside_name = EXCLUDED.outside_name, evidence = EXCLUDED.evidence,"
-        " source_id = EXCLUDED.source_id"
-        " WHERE (SELECT fetched_at FROM sources WHERE id = EXCLUDED.source_id) <= %s",
-        (researcher_id, author_id, author["display_name"], Jsonb(evidence), source_id, fetched_at),
+    return suggest(
+        conn,
+        researcher_id,
+        "openalex",
+        author_id,
+        author["display_name"],
+        evidence,
+        source_id,
+        fetched_at,
     )
 
 

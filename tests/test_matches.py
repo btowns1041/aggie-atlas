@@ -1,5 +1,7 @@
 """Deciding on matches and papers. Every person, paper and grant here is FAKE."""
 
+from datetime import UTC, datetime
+
 import pytest
 from psycopg.errors import LockNotAvailable
 
@@ -12,7 +14,9 @@ from loaders.matches import (
     list_grants,
     list_matches,
     list_papers,
+    suggest,
 )
+from loaders.sources import save_source
 from tests.fake_matches import (
     add_grant,
     add_match,
@@ -35,6 +39,18 @@ def test_list_matches_filters_and_keeps_id_order(db):
     assert list_matches(db, status="confirmed") == []
     with pytest.raises(MatchError, match="no researcher with id 999"):
         list_matches(db, 999)
+
+
+def test_an_older_answer_does_not_replace_newer_evidence(db):
+    person = add_person(db)
+    old, new = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
+
+    def save(name, fetched_at):
+        source = save_source(db, "https://example.org/A1", "FAKE source", fetched_at)
+        return suggest(db, person, "openalex", "A1", name, {}, source, fetched_at)
+
+    assert [save("New", new), save("Old", old), save("Newest", new)] == [True, False, False]
+    assert [match["outside_name"] for match in list_matches(db)] == ["Newest"]
 
 
 # Deciding on matches
