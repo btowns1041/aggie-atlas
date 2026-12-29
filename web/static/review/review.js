@@ -143,6 +143,7 @@ async function choose(item, choice) {
   if (saving) return;
   saving = true;
   const professor = select.value;
+  say("Saving..."); // This can take a while: a choice waits for a running load.
   try {
     let answer;
     try {
