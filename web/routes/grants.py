@@ -16,6 +16,7 @@ from grants.deadlines import today_eastern
 from grants.matching import match_grants
 from grants.parse import eligibility_summary
 from web.database import Database
+from web.reasons import with_reasons
 
 router = APIRouter()
 
@@ -92,53 +93,28 @@ def list_matches(
     except NotImplementedError:
         return {"built": False, "open_grants": len(grants), "matches": [], "without_reason": 0}
 
-    shown, without_reason = [], 0
-    for match in matches[:SHOWN_MATCHES]:
-        grant = grants.get(match.opportunity_id)
-        if grant is None:  # Not one of the open grants we handed over.
-            continue
-        reasons = _reasons(conn, researcher_id, match)
-        if not reasons:
-            without_reason += 1
-            continue
-        shown.append({**_summary(grant), "source": _source(grant), "reasons": reasons})
+    # Leave out any that is not one of the open grants we handed over.
+    still_open = [match for match in matches[:SHOWN_MATCHES] if match.opportunity_id in grants]
+    explained, without_reason = with_reasons(conn, [(researcher_id, m) for m in still_open])
+    shown = []
+    for match, reason in explained:
+        grant = grants[match.opportunity_id]
+        shown.append({**_summary(grant), "source": _source(grant), "reasons": _as_list(reason)})
     return {"built": True, "open_grants": len(grants), "matches": shown,
             "without_reason": without_reason}
+
+
+def _as_list(reason: dict) -> list[dict]:
+    """The page shows one list, papers first."""
+    records = [("paper", paper) for paper in reason["papers"]]
+    records += [("grant", grant) for grant in reason["grants"]]
+    return [{"kind": kind, "title": record["title"], "source": record["source"]}
+            for kind, record in records]
 
 
 def _need_researcher(conn: psycopg.Connection, researcher_id: int) -> None:
     if not conn.execute("SELECT 1 FROM researchers WHERE id = %s", (researcher_id,)).fetchone():
         raise HTTPException(404, "That professor is not in the database.")
-
-
-def _reasons(conn: psycopg.Connection, researcher_id: int, match) -> list[dict]:
-    """The papers and past grants behind a match, with sources to check.
-
-    Joining through researcher_papers and researcher_grants means a record that
-    is not confirmed as this professor's can never be shown as a reason.
-    """
-    values = {"researcher": researcher_id, "papers": list(match.paper_ids),
-              "grants": list(match.grant_ids)}
-    with conn.cursor(row_factory=dict_row) as cur:
-        rows = cur.execute(
-            """
-            SELECT 'paper' AS kind, p.title, s.url, s.name, s.fetched_at
-            FROM papers p JOIN researcher_papers r ON r.paper_id = p.id
-            JOIN sources s ON s.id = p.source_id
-            WHERE r.researcher_id = %(researcher)s AND p.id = ANY(%(papers)s::integer[])
-            UNION ALL
-            SELECT 'grant', g.title, s.url, s.name, s.fetched_at
-            FROM grants g JOIN researcher_grants r ON r.grant_id = g.id
-            JOIN sources s ON s.id = g.source_id
-            WHERE r.researcher_id = %(researcher)s AND g.id = ANY(%(grants)s::integer[])
-            """,
-            values,
-        ).fetchall()
-    return [
-        {"kind": row["kind"], "title": row["title"],
-         "source": {"url": row["url"], "name": row["name"], "fetched_at": row["fetched_at"]}}
-        for row in rows
-    ]
 
 
 @router.get("/{grant_id:int}")
