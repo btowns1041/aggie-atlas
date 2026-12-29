@@ -63,11 +63,11 @@ def clean(data: dict) -> dict:
 
 
 def _clean_award(award) -> dict:
-    if not isinstance(award, dict) or not award.get("title"):
-        raise FetchError("NSF sent an award without a title")
-    if not str(award.get("id", "")).isdigit():
+    # Award numbers from the 1960s can hold letters, such as 66Y1979.
+    if not isinstance(award, dict) or not str(award.get("id") or "").isalnum():
         raise FetchError("NSF sent an award without a number")
-    kept = {field: award.get(field) for field in KEPT_FIELDS}
+    # Some old awards have an empty title and no investigator. Empty becomes None.
+    kept = {field: award.get(field) or None for field in KEPT_FIELDS}
     kept["id"] = str(award["id"])
     # Each co-lead is a name followed by an email. fetch_json already cuts normal
     # addresses. This also drops a broken one, such as "someone@".
@@ -191,6 +191,9 @@ def load_grants(
                 " not loaded. Try again with --refresh.",
                 stacklevel=2,
             )
+            continue
+        if not award["title"]:
+            warnings.warn(f"Award {award_number} has no title, so it was not loaded.", stacklevel=2)
             continue
         grant_id = conn.execute(
             "INSERT INTO grants"

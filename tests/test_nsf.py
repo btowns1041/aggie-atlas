@@ -165,6 +165,12 @@ def test_no_email_or_phone_is_saved(api, db, tmp_path):
     assert PHONE not in everything
 
 
+def test_an_old_award_without_title_or_people_is_kept_but_suggested_to_nobody(api, db):
+    api.awards = [fake_award("66Y1979", None, title="")]
+    assert [award["id"] for award in nsf.fetch_school_awards()] == ["66Y1979"]
+    assert nsf.find_candidates(db, add_researcher(db)) == 0
+
+
 def test_dates():
     assert nsf.parse_date("10/01/2019") == date(2019, 10, 1)
     assert nsf.parse_date(None) is None
