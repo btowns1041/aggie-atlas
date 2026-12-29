@@ -5,11 +5,11 @@ Only the kind of tester is stored, never who they are.
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from web.database import Database
-from web.guards import NoZeroByte, only_from_this_app
+from web.guards import NoZeroByte
 
 router = APIRouter()
 
@@ -26,7 +26,7 @@ class Rating(BaseModel):
     rating: Literal["good", "bad"]
 
 
-@router.post("", status_code=201, dependencies=[Depends(only_from_this_app)])
+@router.post("", status_code=201)
 def save_rating(rating: Rating, db: Database) -> dict:
     row = db.execute(
         "INSERT INTO result_ratings (tester_type, query, result_type, result_id, rating)"
