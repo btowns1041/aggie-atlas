@@ -16,6 +16,7 @@ from grants.deadlines import today_eastern
 from grants.matching import match_grants
 from grants.parse import eligibility_summary
 from web.database import Database
+from web.guards import NoZeroByte
 from web.reasons import with_reasons
 
 router = APIRouter()
@@ -54,14 +55,11 @@ def _source(grant: dict) -> dict:
 def list_grants(
     conn: Database,
     today: Today,
-    agency: Annotated[str, Query(max_length=300)] = "",
-    title: Annotated[str, Query(max_length=200)] = "",
+    agency: Annotated[str, NoZeroByte, Query(max_length=300)] = "",
+    title: Annotated[str, NoZeroByte, Query(max_length=200)] = "",
     deadline: Literal["", "30", "90", "365", "none"] = "",
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
 ):
-    # Postgres refuses text with a zero byte.
-    if "\x00" in agency or "\x00" in title:
-        raise HTTPException(422, "That search contains a character that is not allowed.")
     filters = queries.Filters(agency=agency, title=title.strip(), deadline=deadline)
     found = queries.list_grants(conn, today, filters, page)
     return {

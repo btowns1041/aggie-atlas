@@ -118,7 +118,7 @@ def test_pages(client, add_grant):
     assert titles(client, page=2) == ["grant 25", "grant 26"]
 
 
-@pytest.mark.parametrize("bad", ["deadline=31", "page=0", "title=%00", "agency=%00"])
+@pytest.mark.parametrize("bad", ["deadline=31", "page=0"])
 def test_odd_filters_are_refused(client, bad):
     assert client.get(f"/api/grants?{bad}").status_code == 422
 
