@@ -14,6 +14,7 @@ from loaders.matches import (
     list_grants,
     list_matches,
     list_papers,
+    list_progress,
     suggest,
 )
 from loaders.sources import save_source
@@ -37,6 +38,9 @@ def test_list_matches_filters_and_keeps_id_order(db):
     assert [match["id"] for match in list_matches(db)] == [second, third, first]
     assert [match["id"] for match in list_matches(db, one, system="nsf")] == [third]
     assert list_matches(db, status="confirmed") == []
+    decide(db, [first], "rejected")
+    shown = [(match["id"], match["status"]) for match in list_matches(db, status=None)]
+    assert shown == [(second, "suggested"), (third, "suggested"), (first, "rejected")]
 
 
 def test_an_older_answer_does_not_replace_newer_evidence(db):
@@ -82,6 +86,11 @@ def test_reject_and_undo_remove_only_what_nothing_else_supports(db, status):
     link_papers(db, kept, {shared: ("K. Person", None)})
     grant = add_grant(db, person, "5")
 
+    expected = {
+        row["id"]: (row["papers_to_remove"], row["grants_to_remove"])
+        for row in list_matches(db, status=None)
+    }
+    assert expected == {match: (1, 0), kept: (1, 0), award: (0, 1)}
     decision = decide(db, [match, award], status)
     assert (decision.papers_removed, decision.grants_removed) == (1, 1)
     assert statuses(db) == [status, "confirmed", status]
@@ -184,6 +193,20 @@ def test_wrong_paper_loses_its_link_and_correct_brings_it_back(db):
     assert db.execute("SELECT verdict, note FROM paper_checks").fetchall() == [("correct", None)]
     decide(db, [match], "rejected")
     assert check_papers(db, person, [paper], "correct") == [paper]
+
+
+def test_progress_counts_the_papers_that_can_be_checked(db):
+    person, new = add_person(db), add_person(db, "FAKE New")
+    match = add_match(db, person, "A1", status="confirmed")
+    add_match(db, person, "A2")
+    paper = add_paper(db, match, "W1")
+    add_paper(db, match, "W2")
+    check_papers(db, person, [paper], "wrong")  # not linked now, but still counted
+
+    names = ("researcher_id", "matches_decided", "matches_total", "papers_checked", "papers_total")
+    progress = [tuple(row[name] for name in names) for row in list_progress(db)]
+    assert progress == [(person, 1, 2, 1, 2), (new, 0, 0, 0, 0)]
+    assert len(list_papers(db, person, show_all=True)) == 2
 
 
 def test_wrong_paper_stays_with_the_other_researcher(db):

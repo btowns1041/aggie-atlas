@@ -46,6 +46,14 @@ _GRANTS_THAT_BELONG = """
 """
 
 
+# The papers a person can check. A checked paper stays here without its link, so
+# the check can be changed.
+_PAPERS_TO_CHECK = """
+    SELECT researcher_id, paper_id FROM researcher_papers
+    UNION SELECT researcher_id, paper_id FROM paper_checks
+"""
+
+
 @dataclass(frozen=True)
 class Decision:
     matches: list[dict]  # id, system, outside_name, researcher_id, researcher
@@ -124,18 +132,30 @@ def suggest(
 def list_matches(
     conn: psycopg.Connection,
     researcher_id: int | None = None,
-    status: str = "suggested",
+    status: str | None = "suggested",
     system: str | None = None,
 ) -> list[dict]:
-    """Matches in id order for each researcher, never in order of likeness."""
+    """Matches in id order for each researcher, never in order of likeness.
+
+    status None means every status. papers_to_remove and grants_to_remove are
+    what decide() would remove if this match alone were rejected or undone now.
+    """
     if researcher_id is not None:
         get_researcher(conn, researcher_id)
     return conn.cursor(row_factory=dict_row).execute(
         "SELECT m.id, m.outside_system AS system, m.outside_id, m.outside_name,"
-        " m.evidence, m.score, m.researcher_id, r.name AS researcher, r.department, s.url"
+        " m.status, m.evidence, m.score, m.researcher_id, r.name AS researcher, r.department,"
+        " s.url, s.name AS source_name, s.fetched_at,"
+        " (SELECT count(*) FROM researcher_papers l WHERE l.name_match_id = m.id"
+        "  AND NOT EXISTS (SELECT 1 FROM match_papers mp"
+        "   JOIN name_matches other ON other.id = mp.name_match_id"
+        "   WHERE mp.paper_id = l.paper_id AND other.researcher_id = m.researcher_id"
+        "   AND other.status = 'confirmed' AND other.id <> m.id)) AS papers_to_remove,"
+        " (SELECT count(*) FROM researcher_grants l WHERE l.name_match_id = m.id)"
+        "  AS grants_to_remove"
         " FROM name_matches m JOIN researchers r ON r.id = m.researcher_id"
         " JOIN sources s ON s.id = m.source_id"
-        " WHERE m.status = %(status)s"
+        " WHERE (%(status)s::text IS NULL OR m.status = %(status)s)"
         " AND (%(researcher)s::integer IS NULL OR m.researcher_id = %(researcher)s)"
         " AND (%(system)s::text IS NULL OR m.outside_system = %(system)s)"
         " ORDER BY m.researcher_id, m.id",
@@ -282,18 +302,33 @@ def _refuse_second_owner(conn: psycopg.Connection, ids: list[int]) -> None:
     )
 
 
+def list_progress(conn: psycopg.Connection) -> list[dict]:
+    """How much of each researcher's review is done, for every researcher."""
+    return conn.cursor(row_factory=dict_row).execute(
+        "SELECT r.id AS researcher_id, r.name AS researcher, r.department,"
+        " (SELECT count(*) FROM name_matches m WHERE m.researcher_id = r.id"
+        "  AND m.status <> 'suggested') AS matches_decided,"
+        " (SELECT count(*) FROM name_matches m WHERE m.researcher_id = r.id) AS matches_total,"
+        " (SELECT count(*) FROM paper_checks c WHERE c.researcher_id = r.id) AS papers_checked,"
+        f" (SELECT count(*) FROM ({_PAPERS_TO_CHECK}) mine WHERE mine.researcher_id = r.id)"
+        "  AS papers_total"
+        " FROM researchers r ORDER BY r.id"
+    ).fetchall()
+
+
 def list_papers(conn: psycopg.Connection, researcher_id: int, show_all: bool = False) -> list[dict]:
     """Papers not checked yet, or with show_all, every paper linked or checked."""
     get_researcher(conn, researcher_id)
     return conn.cursor(row_factory=dict_row).execute(
         "SELECT p.id, p.year, p.title, l.id IS NOT NULL AS linked, l.name_on_paper,"
-        " l.school_on_paper, c.verdict, c.note, s.url,"
+        " l.school_on_paper, c.verdict, c.note, s.url, s.name AS source_name, s.fetched_at,"
         " ARRAY(SELECT t.name FROM paper_topics pt JOIN topics t ON t.id = pt.topic_id"
         "  WHERE pt.paper_id = p.id ORDER BY pt.score DESC NULLS LAST, t.name) AS topics"
-        " FROM papers p JOIN sources s ON s.id = p.source_id"
+        f" FROM ({_PAPERS_TO_CHECK}) mine JOIN papers p ON p.id = mine.paper_id"
+        " JOIN sources s ON s.id = p.source_id"
         " LEFT JOIN researcher_papers l ON l.paper_id = p.id AND l.researcher_id = %(id)s"
         " LEFT JOIN paper_checks c ON c.paper_id = p.id AND c.researcher_id = %(id)s"
-        " WHERE (l.id IS NOT NULL OR c.id IS NOT NULL) AND (%(all)s OR c.id IS NULL)"
+        " WHERE mine.researcher_id = %(id)s AND (%(all)s OR c.id IS NULL)"
         " ORDER BY p.year DESC NULLS LAST, p.id",
         {"id": researcher_id, "all": show_all},
     ).fetchall()
