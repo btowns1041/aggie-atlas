@@ -11,28 +11,25 @@ person decides. It never says which match looks right.
 import argparse
 import re
 import unicodedata
-from dataclasses import dataclass
 
 import psycopg
-from psycopg.rows import dict_row
 
 from db.connection import connect
+from loaders.matches import (
+    Decision,
+    MatchError,
+    check_papers,
+    decide,
+    get_researcher,
+    list_grants,
+    list_matches,
+    list_papers,
+)
 
 RUN = ".venv/bin/python -m"
 SHOW_AT_MOST = 8
 # Color and window title codes, which start with the escape character.
 ESCAPE_CODE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
-
-
-class ReviewError(Exception):
-    """Something the person can fix, such as a wrong id. Shown as one line."""
-
-
-@dataclass(frozen=True)
-class Decision:
-    matches: list[dict]  # id, system, outside_name, researcher_id, researcher
-    papers_removed: int
-    grants_removed: int
 
 
 # Printing
@@ -105,177 +102,6 @@ def evidence_lines(system: str, evidence: dict) -> list[str]:
     return lines
 
 
-# Reading and changing the database
-
-
-def get_researcher(conn: psycopg.Connection, researcher_id: int) -> dict:
-    row = conn.cursor(row_factory=dict_row).execute(
-        "SELECT id, name, department FROM researchers WHERE id = %s", (researcher_id,)
-    ).fetchone()
-    if row is None:
-        raise ReviewError(f"There is no researcher with id {researcher_id}.")
-    return row
-
-
-def find_matches(
-    conn: psycopg.Connection,
-    researcher_id: int | None = None,
-    status: str = "suggested",
-    system: str | None = None,
-) -> list[dict]:
-    """Matches in id order for each researcher, never in order of likeness."""
-    if researcher_id is not None:
-        get_researcher(conn, researcher_id)
-    return conn.cursor(row_factory=dict_row).execute(
-        "SELECT m.id, m.outside_system AS system, m.outside_name, m.evidence, m.score,"
-        " m.researcher_id, r.name AS researcher, r.department, s.url"
-        " FROM name_matches m JOIN researchers r ON r.id = m.researcher_id"
-        " JOIN sources s ON s.id = m.source_id"
-        " WHERE m.status = %(status)s"
-        " AND (%(researcher)s::integer IS NULL OR m.researcher_id = %(researcher)s)"
-        " AND (%(system)s::text IS NULL OR m.outside_system = %(system)s)"
-        " ORDER BY m.researcher_id, m.id",
-        {"status": status, "researcher": researcher_id, "system": system},
-    ).fetchall()
-
-
-def decide(conn: psycopg.Connection, match_ids: list[int], status: str) -> Decision:
-    """Save a person's decision. Changes nothing if any id is wrong.
-
-    Papers and grants stay linked only while their match is confirmed.
-    """
-    ids = sorted(set(match_ids))
-    matches = conn.cursor(row_factory=dict_row).execute(
-        "SELECT m.id, m.outside_system AS system, m.outside_name, m.researcher_id,"
-        " r.name AS researcher FROM name_matches m JOIN researchers r ON r.id = m.researcher_id"
-        " WHERE m.id = ANY(%s) ORDER BY m.id",
-        (ids,),
-    ).fetchall()
-    _refuse_missing("match", ids, [match["id"] for match in matches])
-    if status == "confirmed":
-        _refuse_second_owner(conn, ids)
-
-    # Repeating a decision keeps the time it was first made.
-    conn.execute(
-        "UPDATE name_matches SET status = %(status)s,"
-        " decided_at = CASE WHEN %(status)s = 'suggested' THEN NULL ELSE now() END"
-        " WHERE id = ANY(%(ids)s) AND status <> %(status)s",
-        {"status": status, "ids": ids},
-    )
-    if status == "confirmed":
-        return Decision(matches, 0, 0)
-    papers = conn.execute("DELETE FROM researcher_papers WHERE name_match_id = ANY(%s)", (ids,))
-    grants = conn.execute("DELETE FROM researcher_grants WHERE name_match_id = ANY(%s)", (ids,))
-    return Decision(matches, papers.rowcount, grants.rowcount)
-
-
-def _refuse_missing(kind: str, wanted: list[int], found: list[int]) -> None:
-    missing = [str(item) for item in wanted if item not in found]
-    if missing:
-        raise ReviewError(f"Nothing was changed. No {kind} with id: {', '.join(missing)}.")
-
-
-def _refuse_second_owner(conn: psycopg.Connection, ids: list[int]) -> None:
-    """One OpenAlex author cannot be two professors, even in the same command."""
-    row = conn.execute(
-        "SELECT this.id, this.outside_name, other.id, r.name, other.status"
-        " FROM name_matches this JOIN name_matches other"
-        " ON other.outside_id = this.outside_id AND other.id <> this.id"
-        " JOIN researchers r ON r.id = other.researcher_id"
-        " WHERE this.id = ANY(%(ids)s) AND this.outside_system = 'openalex'"
-        " AND other.outside_system = 'openalex'"
-        " AND (other.status = 'confirmed' OR other.id = ANY(%(ids)s))"
-        " ORDER BY this.id, other.id LIMIT 1",
-        {"ids": ids},
-    ).fetchone()
-    if row is None:
-        return
-    match_id, outside_name, other_id, other_name, other_status = row
-    if other_status == "confirmed":
-        reason = (
-            f"is already confirmed for {other_name} (match {other_id})."
-            f" If that was a mistake, undo match {other_id} first."
-        )
-    else:
-        reason = f"is also match {other_id}, for {other_name}. Confirm only one of them."
-    raise ReviewError(
-        f"Nothing was changed. Match {match_id}: OpenAlex author {outside_name} {reason}"
-    )
-
-
-def researchers_to_reload(conn: psycopg.Connection, researcher_ids: list[int]) -> list[int]:
-    """Those with another confirmed OpenAlex author. If both authors had the same
-    paper, removing one author also removed that paper, so load again."""
-    rows = conn.execute(
-        "SELECT DISTINCT researcher_id FROM name_matches WHERE researcher_id = ANY(%s)"
-        " AND outside_system = 'openalex' AND status = 'confirmed' ORDER BY researcher_id",
-        (researcher_ids,),
-    )
-    return [row[0] for row in rows]
-
-
-def find_papers(conn: psycopg.Connection, researcher_id: int, show_all: bool = False) -> list[dict]:
-    """Papers not checked yet, or with show_all, every paper linked or checked."""
-    return conn.cursor(row_factory=dict_row).execute(
-        "SELECT p.id, p.year, p.title, l.id IS NOT NULL AS linked, l.name_on_paper,"
-        " l.school_on_paper, c.verdict, c.note, s.url,"
-        " ARRAY(SELECT t.name FROM paper_topics pt JOIN topics t ON t.id = pt.topic_id"
-        "  WHERE pt.paper_id = p.id ORDER BY pt.score DESC NULLS LAST, t.name) AS topics"
-        " FROM papers p JOIN sources s ON s.id = p.source_id"
-        " LEFT JOIN researcher_papers l ON l.paper_id = p.id AND l.researcher_id = %(id)s"
-        " LEFT JOIN paper_checks c ON c.paper_id = p.id AND c.researcher_id = %(id)s"
-        " WHERE (l.id IS NOT NULL OR c.id IS NOT NULL) AND (%(all)s OR c.id IS NULL)"
-        " ORDER BY p.year DESC NULLS LAST, p.id",
-        {"id": researcher_id, "all": show_all},
-    ).fetchall()
-
-
-def check_papers(
-    conn: psycopg.Connection,
-    researcher_id: int,
-    paper_ids: list[int],
-    verdict: str,
-    note: str | None = None,
-) -> list[int]:
-    """Save "correct" or "wrong" for papers. "wrong" also removes the link.
-
-    Returns the papers that are not linked to the researcher afterwards.
-    """
-    get_researcher(conn, researcher_id)
-    ids = sorted(set(paper_ids))
-    known = [paper["id"] for paper in find_papers(conn, researcher_id, show_all=True)]
-    _refuse_missing(f"paper of researcher {researcher_id}", ids, known)
-    # Without a new note, keep the old one, unless it explained the other verdict.
-    conn.execute(
-        "INSERT INTO paper_checks (researcher_id, paper_id, verdict, note)"
-        " SELECT %s, unnest(%s::integer[]), %s, %s"
-        " ON CONFLICT (researcher_id, paper_id) DO UPDATE SET verdict = EXCLUDED.verdict,"
-        " checked_at = now(), note = CASE WHEN paper_checks.verdict = EXCLUDED.verdict"
-        " THEN COALESCE(EXCLUDED.note, paper_checks.note) ELSE EXCLUDED.note END",
-        (researcher_id, ids, verdict, (note or "").strip() or None),
-    )
-    if verdict == "wrong":
-        conn.execute(
-            "DELETE FROM researcher_papers WHERE researcher_id = %s AND paper_id = ANY(%s)",
-            (researcher_id, ids),
-        )
-    linked = conn.execute(
-        "SELECT paper_id FROM researcher_papers WHERE researcher_id = %s AND paper_id = ANY(%s)",
-        (researcher_id, ids),
-    ).fetchall()
-    return [paper_id for paper_id in ids if (paper_id,) not in linked]
-
-
-def find_grants(conn: psycopg.Connection, researcher_id: int) -> list[dict]:
-    return conn.cursor(row_factory=dict_row).execute(
-        "SELECT g.id, g.award_number, g.title, g.funder, g.starts_on, g.ends_on, l.role,"
-        " l.name_match_id, s.url FROM researcher_grants l JOIN grants g ON g.id = l.grant_id"
-        " JOIN sources s ON s.id = g.source_id WHERE l.researcher_id = %s"
-        " ORDER BY g.starts_on DESC NULLS LAST, g.id",
-        (researcher_id,),
-    ).fetchall()
-
-
 # What each command prints
 
 
@@ -304,7 +130,7 @@ def show_matches(matches: list[dict], status: str) -> None:
     say(f"  {RUN} loaders.review undo ID")
 
 
-def show_decision(conn: psycopg.Connection, decision: Decision, status: str) -> None:
+def show_decision(decision: Decision, status: str) -> None:
     for match in decision.matches:
         say(
             f"Match {match['id']} is now {status}: {match['outside_name']} ({match['system']})"
@@ -319,12 +145,6 @@ def show_decision(conn: psycopg.Connection, decision: Decision, status: str) -> 
             say(f"  {RUN} loaders.{system} {records} --researcher {researcher_id}")
         return
     say(f"Links removed. Papers: {decision.papers_removed}. Grants: {decision.grants_removed}.")
-    if decision.papers_removed:
-        ids = [match["researcher_id"] for match in decision.matches]
-        for researcher_id in researchers_to_reload(conn, ids):
-            say(f"Researcher {researcher_id} has another confirmed OpenAlex author.")
-            say("Load again, in case both had the same paper:")
-            say(f"  {RUN} loaders.openalex papers --researcher {researcher_id}")
 
 
 def show_papers(researcher: dict, papers: list[dict], show_all: bool) -> None:
@@ -415,16 +235,16 @@ def _parser() -> argparse.ArgumentParser:
 def _run(conn: psycopg.Connection, args: argparse.Namespace) -> None:
     statuses = {"confirm": "confirmed", "reject": "rejected", "undo": "suggested"}
     if args.command == "list":
-        show_matches(find_matches(conn, args.researcher, args.status, args.system), args.status)
+        show_matches(list_matches(conn, args.researcher, args.status, args.system), args.status)
     elif args.command in statuses:
         status = statuses[args.command]
-        show_decision(conn, decide(conn, args.ids, status), status)
+        show_decision(decide(conn, args.ids, status), status)
     elif args.command == "papers":
         researcher = get_researcher(conn, args.researcher)
-        show_papers(researcher, find_papers(conn, args.researcher, args.all), args.all)
+        show_papers(researcher, list_papers(conn, args.researcher, args.all), args.all)
     elif args.command == "grants":
         researcher = get_researcher(conn, args.researcher)
-        show_grants(researcher, find_grants(conn, args.researcher))
+        show_grants(researcher, list_grants(conn, args.researcher))
     else:
         verdict = args.command.removeprefix("paper-")
         unlinked = check_papers(conn, args.researcher, args.ids, verdict, args.note)
@@ -432,8 +252,8 @@ def _run(conn: psycopg.Connection, args: argparse.Namespace) -> None:
         if verdict == "wrong":
             say("They are no longer linked to this researcher.")
         elif unlinked:
-            say(f"Not linked yet: {', '.join(str(item) for item in unlinked)}.")
-            say("To bring the link back, run:")
+            say(f"Not linked: {', '.join(str(item) for item in unlinked)}.")
+            say("No confirmed match lists them. If one should, load its papers again:")
             say(f"  {RUN} loaders.openalex papers --researcher {args.researcher}")
 
 
@@ -442,7 +262,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         with connect() as conn:
             _run(conn, args)
-    except ReviewError as error:
+    except MatchError as error:
         raise SystemExit(printable(str(error))) from None
 
 

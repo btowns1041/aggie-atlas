@@ -18,10 +18,10 @@ from datetime import datetime
 
 import psycopg
 from dotenv import load_dotenv
-from psycopg.types.json import Jsonb
 
 from db.connection import ENV_FILE, connect
 from loaders.fetch import Fetched, FetchError, fetch_json
+from loaders.matches import link_papers, list_matches, suggest
 from loaders.names import read_name
 from loaders.sources import save_source
 
@@ -112,13 +112,11 @@ def find_candidates(
         spending or Spending(),
     )
     summary = CandidateSummary(name, found=len(authors), total=total)
-    before = _count_suggestions(conn, researcher_id)
     for author, fetched_at in authors:
         if author.get("display_name"):
-            _save_candidate(conn, researcher_id, author, fetched_at)
+            summary.new += _save_candidate(conn, researcher_id, author, fetched_at)
         else:
             summary.no_name += 1
-    summary.new = _count_suggestions(conn, researcher_id) - before
     return summary
 
 
@@ -162,40 +160,28 @@ def _load_papers_for(
     conn: psycopg.Connection, researcher_id: int, refresh: bool, spending: Spending
 ) -> PaperSummary:
     summary = PaperSummary(_researcher_name(conn, researcher_id))
-    matches = conn.execute(
-        "SELECT id, outside_id FROM name_matches WHERE researcher_id = %s"
-        " AND outside_system = 'openalex' AND status = 'confirmed' ORDER BY id",
-        (researcher_id,),
-    ).fetchall()
-    wrong = {
-        row[0]
-        for row in conn.execute(
-            "SELECT paper_id FROM paper_checks WHERE researcher_id = %s AND verdict = 'wrong'",
-            (researcher_id,),
-        )
-    }
+    matches = list_matches(conn, researcher_id, "confirmed", "openalex")
     summary.confirmed = len(matches)
-    for match_id, author_id in matches:
+    for match in matches:
+        author_id = match["outside_id"]
         works, total = _fetch_all(
             "works", _works_question(author_id), LIST_COST, refresh, spending
         )
         summary.loaded += len(works)
         summary.total += total
+        papers = {}
         for work, fetched_at in works:
             if not _title(work):
                 summary.no_title += 1
                 continue
-            paper_id = _save_paper(conn, work, fetched_at)
-            if paper_id in wrong:
-                summary.marked_wrong += 1
-                continue
             name, school = _author_on_paper(work, author_id)
             if name is None and school is None:
                 summary.author_not_shown += 1
-            if _link_paper(conn, researcher_id, paper_id, match_id, name, school):
-                summary.linked += 1
-            else:
-                summary.other_record += 1
+            papers[_save_paper(conn, work, fetched_at)] = (name, school)
+        links = link_papers(conn, match["id"], papers)
+        summary.linked += links.linked
+        summary.marked_wrong += links.marked_wrong
+        summary.other_record += links.other_record
     return summary
 
 
@@ -286,17 +272,9 @@ def _researcher_ids(conn: psycopg.Connection, researcher_id: int | None) -> list
     return [row[0] for row in conn.execute("SELECT id FROM researchers ORDER BY id")]
 
 
-def _count_suggestions(conn: psycopg.Connection, researcher_id: int) -> int:
-    return conn.execute(
-        "SELECT count(*) FROM name_matches"
-        " WHERE researcher_id = %s AND outside_system = 'openalex'",
-        (researcher_id,),
-    ).fetchone()[0]
-
-
 def _save_candidate(
     conn: psycopg.Connection, researcher_id: int, author: dict, fetched_at: datetime
-) -> None:
+) -> bool:
     author_id = _short_id(author["id"])
     evidence = {
         "other_names": author.get("display_name_alternatives") or [],
@@ -311,17 +289,15 @@ def _save_candidate(
     source_id = save_source(
         conn, f"https://openalex.org/{author_id}", "OpenAlex", fetched_at, LICENSE
     )
-    # A rerun never touches status, score or decided_at. The last line keeps an
-    # old saved answer from replacing newer evidence.
-    conn.execute(
-        "INSERT INTO name_matches"
-        " (researcher_id, outside_system, outside_id, outside_name, evidence, source_id)"
-        " VALUES (%s, 'openalex', %s, %s, %s, %s)"
-        " ON CONFLICT (researcher_id, outside_system, outside_id) DO UPDATE SET"
-        " outside_name = EXCLUDED.outside_name, evidence = EXCLUDED.evidence,"
-        " source_id = EXCLUDED.source_id"
-        " WHERE (SELECT fetched_at FROM sources WHERE id = EXCLUDED.source_id) <= %s",
-        (researcher_id, author_id, author["display_name"], Jsonb(evidence), source_id, fetched_at),
+    return suggest(
+        conn,
+        researcher_id,
+        "openalex",
+        author_id,
+        author["display_name"],
+        evidence,
+        source_id,
+        fetched_at,
     )
 
 
@@ -384,27 +360,6 @@ def _author_on_paper(work: dict, author_id: str) -> tuple[str | None, str | None
             ]
             return item.get("raw_author_name"), "; ".join(filter(None, schools)) or None
     return None, None
-
-
-def _link_paper(
-    conn: psycopg.Connection,
-    researcher_id: int,
-    paper_id: int,
-    match_id: int,
-    name: str | None,
-    school: str | None,
-) -> bool:
-    """Link the paper. False if another confirmed record already links it."""
-    row = conn.execute(
-        "INSERT INTO researcher_papers"
-        " (researcher_id, paper_id, name_match_id, name_on_paper, school_on_paper)"
-        " VALUES (%s, %s, %s, %s, %s)"
-        " ON CONFLICT (researcher_id, paper_id) DO UPDATE SET"
-        " name_on_paper = EXCLUDED.name_on_paper, school_on_paper = EXCLUDED.school_on_paper"
-        " WHERE researcher_papers.name_match_id = EXCLUDED.name_match_id RETURNING id",
-        (researcher_id, paper_id, match_id, name, school),
-    ).fetchone()
-    return row is not None
 
 
 def _missing_warning(loaded: int, total: int, things: str) -> list[str]:

@@ -16,10 +16,10 @@ import warnings
 from datetime import date, datetime
 
 import psycopg
-from psycopg.types.json import Jsonb
 
 from db.connection import connect
 from loaders.fetch import FetchError, fetch_json
+from loaders.matches import link_grants, list_matches, suggest
 from loaders.names import read_name
 from loaders.sources import save_source
 
@@ -163,14 +163,9 @@ def find_candidates(conn: psycopg.Connection, researcher_id: int, refresh: bool 
             "investigators": [person for person, _ in people],
             "nsf_person_id": award["piId"] if role == "lead" else None,
         }
-        conn.execute(
-            "INSERT INTO name_matches"
-            " (researcher_id, outside_system, outside_id, outside_name, evidence, source_id)"
-            " VALUES (%s, 'nsf', %s, %s, %s, %s)"
-            " ON CONFLICT (researcher_id, outside_system, outside_id) DO UPDATE SET"
-            " outside_name = EXCLUDED.outside_name, evidence = EXCLUDED.evidence,"
-            " source_id = EXCLUDED.source_id",
-            (researcher_id, award["id"], name, Jsonb(evidence), _save_award_source(conn, award)),
+        source_id = _save_award_source(conn, award)
+        suggest(
+            conn, researcher_id, "nsf", award["id"], name, evidence, source_id, award["fetched_at"]
         )
         count += 1
     return count
@@ -185,18 +180,14 @@ def load_grants(
     """
     if researcher_id is not None:
         _researcher_name(conn, researcher_id)  # stops if there is no such person
-    matches = conn.execute(
-        "SELECT id, researcher_id, outside_id, evidence->>'role' FROM name_matches"
-        " WHERE outside_system = 'nsf' AND status = 'confirmed'"
-        " AND (%(id)s::integer IS NULL OR researcher_id = %(id)s) ORDER BY id",
-        {"id": researcher_id},
-    ).fetchall()
+    matches = list_matches(conn, researcher_id, "confirmed", "nsf")
     if not matches:
         return 0
 
     awards = {award["id"]: award for award in fetch_school_awards(refresh)}
     count = 0
-    for match_id, person_id, award_number, role in matches:
+    for match in matches:
+        award_number = match["outside_id"]
         award = awards.get(award_number)
         if award is None:
             warnings.warn(
@@ -208,14 +199,14 @@ def load_grants(
         if not award["title"]:
             warnings.warn(f"Award {award_number} has no title, so it was not loaded.", stacklevel=2)
             continue
-        grant_id = conn.execute(
+        conn.execute(
             "INSERT INTO grants"
             " (award_number, title, abstract, funder, starts_on, ends_on, source_id)"
             " VALUES (%s, %s, %s, 'NSF', %s, %s, %s)"
             " ON CONFLICT (award_number) DO UPDATE SET title = EXCLUDED.title,"
             " abstract = EXCLUDED.abstract, funder = EXCLUDED.funder,"
             " starts_on = EXCLUDED.starts_on, ends_on = EXCLUDED.ends_on,"
-            " source_id = EXCLUDED.source_id RETURNING id",
+            " source_id = EXCLUDED.source_id",
             (
                 award_number,
                 award["title"],
@@ -224,15 +215,10 @@ def load_grants(
                 parse_date(award["expDate"]),
                 _save_award_source(conn, award),
             ),
-        ).fetchone()[0]
-        conn.execute(
-            "INSERT INTO researcher_grants (researcher_id, grant_id, name_match_id, role)"
-            " VALUES (%s, %s, %s, %s)"
-            " ON CONFLICT (researcher_id, grant_id) DO UPDATE SET"
-            " name_match_id = EXCLUDED.name_match_id, role = EXCLUDED.role",
-            (person_id, grant_id, match_id, role),
         )
         count += 1
+    for person_id in sorted({match["researcher_id"] for match in matches}):
+        link_grants(conn, person_id)
     return count
 
 

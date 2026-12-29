@@ -92,8 +92,22 @@ CREATE TABLE IF NOT EXISTS paper_topics (
 );
 CREATE INDEX IF NOT EXISTS paper_topics_topic_id_idx ON paper_topics (topic_id);
 
+-- Which outside record lists which paper. This stays after a match is rejected,
+-- so two records can support one paper and a decision can be changed later.
+-- Hidden from the ontology, because the match may be a guess.
+CREATE TABLE IF NOT EXISTS match_papers (
+    id              integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name_match_id   integer NOT NULL REFERENCES name_matches (id) ON DELETE CASCADE,
+    paper_id        integer NOT NULL REFERENCES papers (id) ON DELETE CASCADE,
+    name_on_paper   text,  -- evidence for checking the paper by eye
+    school_on_paper text,
+    UNIQUE (name_match_id, paper_id)
+);
+CREATE INDEX IF NOT EXISTS match_papers_paper_id_idx ON match_papers (paper_id);
+
 -- Holds only links made through a confirmed match and not marked wrong, so a
--- page can show every row here.
+-- page can show every row here. loaders/matches.py works these rows out from
+-- match_papers, name_matches and paper_checks. Nothing else should write them.
 CREATE TABLE IF NOT EXISTS researcher_papers (
     id             integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     researcher_id  integer NOT NULL REFERENCES researchers (id) ON DELETE CASCADE,
@@ -104,6 +118,11 @@ CREATE TABLE IF NOT EXISTS researcher_papers (
     UNIQUE (researcher_id, paper_id)
 );
 CREATE INDEX IF NOT EXISTS researcher_papers_paper_id_idx ON researcher_papers (paper_id);
+
+-- For a database made before match_papers: copy the links it already has.
+INSERT INTO match_papers (name_match_id, paper_id, name_on_paper, school_on_paper)
+SELECT name_match_id, paper_id, name_on_paper, school_on_paper FROM researcher_papers
+ON CONFLICT (name_match_id, paper_id) DO NOTHING;
 
 -- A person's check of one paper. OpenAlex can merge several people into one
 -- author, so a confirmed author can still have papers that are not theirs.

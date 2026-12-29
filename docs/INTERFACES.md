@@ -13,6 +13,7 @@ lists the ones that may be shown to users.
 | name_matches | 2, 3 | "is this outside record our professor?" Hidden from users |
 | match_labels | 3 | hand labels (`same`, `different`, `unsure`), who labeled, and some `set_aside`. Hidden |
 | papers, topics, paper_topics, researcher_papers | 2 | papers of confirmed matches |
+| match_papers | 2 | which outside record lists which paper, also for undecided and rejected matches. Hidden |
 | paper_checks | 2 | a person's verdict on one paper. Hidden |
 | grants, researcher_grants | 2 | grants already won |
 | opportunities | 5 | grants people can still apply for |
@@ -23,13 +24,14 @@ Rules:
 
 - Every table has an integer `id`. Every fact has a `source_id`, and the web
   address points to a page a person can open to check it.
-- `name_matches.status` starts as `suggested`. Only a person changes it, with
-  `loaders/review.py`. Code may fill in `score` and nothing else.
+- `name_matches.status` starts as `suggested`. Only a person changes it, through
+  `loaders/matches.py`. Code may fill in `score` and nothing else.
 - Labeling a pair in Phase 3 adds a `name_matches` row if there is none, as
   `suggested` with no score. So `loaders.review list` can show extra rows, some of
   them random pairs. A label never confirms or rejects a match.
 - `researcher_papers` and `researcher_grants` hold only confirmed links, minus
-  papers marked wrong. A page can show every row. A rejected match loses its rows.
+  papers marked wrong. A page can show every row. Only `loaders/matches.py` writes
+  them. A paper stays linked while any confirmed match lists it.
 - `result_ratings.query` is what was searched for. For grant matches, write
   `grant match`. Never put a person's name in it.
 - An open grant is one with `still_listed` true and no deadline in the past. The
@@ -100,6 +102,38 @@ loaders.openalex.fetch_author_papers(author_id: str, limit: int = 5) -> list[dic
 loaders.nsf.find_candidates(conn, researcher_id: int, refresh=False)
   every A&T award with an investigator who has the same last name
 ```
+
+Match decisions, for the review command and the review page (`loaders/matches.py`):
+
+```text
+list_matches(conn, researcher_id=None, status="suggested", system=None) -> list[dict]
+  id, system, outside_id, outside_name, evidence, score, researcher_id,
+  researcher, department, url. In id order, never by score
+decide(conn, match_ids: list[int], status) -> Decision
+  status: "confirmed", "rejected", or "suggested" to undo
+  Decision: matches (id, system, outside_name, researcher_id, researcher),
+  papers_removed, grants_removed. Changes nothing if any id is wrong
+list_papers(conn, researcher_id, show_all=False) -> list[dict]
+  id, year, title, linked, name_on_paper, school_on_paper, verdict, note, url,
+  topics. Only unchecked papers, unless show_all
+check_papers(conn, researcher_id, paper_ids: list[int], verdict, note=None) -> list[int]
+  verdict: "correct" or "wrong". Returns the papers that are not linked afterwards
+list_grants(conn, researcher_id) -> list[dict]
+  id, award_number, title, funder, starts_on, ends_on, role, name_match_id, url
+get_researcher(conn, researcher_id) -> dict
+  id, name, department
+```
+
+`MatchError` means nothing was changed, such as for an unknown id. Its text can be
+shown to the person. Two changes never run at once: the second waits until the
+first one commits. Confirming links papers and grants that are already saved. New
+ones still need the loader.
+
+The loaders use three more: `suggest`, `link_papers` and `link_grants`. They save
+what a source says and never decide.
+
+Run `python -m db.create_tables` after pulling a change to the tables. It is safe to
+run again.
 
 A loader function takes `conn` and does not commit. The command line part opens
 the connection, which commits at the end if nothing failed.

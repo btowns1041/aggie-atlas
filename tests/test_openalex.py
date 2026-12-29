@@ -10,6 +10,7 @@ import pytest
 
 from loaders import openalex
 from loaders.fetch import FetchError, data_dir
+from loaders.matches import decide, list_papers
 from loaders.openalex import (
     LoaderError,
     Spending,
@@ -261,6 +262,21 @@ def test_a_second_confirmed_record_keeps_the_first_link(db, api):
     assert (summary.linked, summary.other_record) == (1, 1)
     links = db.execute("SELECT name_match_id, name_on_paper FROM researcher_papers").fetchall()
     assert links == [(first, "F. Person")]
+
+
+@pytest.mark.parametrize("status", ["rejected", "suggested"])
+def test_a_shared_paper_stays_linked_through_the_other_record(db, api, status):
+    api.records = [fake_work(1)]
+    person = add_researcher(db)
+    first, second = add_match(db, person), add_match(db, person, "A9")
+    load_papers(db)
+    decision = decide(db, [first], status)
+    links = db.execute("SELECT name_match_id, name_on_paper FROM researcher_papers").fetchall()
+    assert links == [(second, "Someone Else")]
+    assert decision.papers_removed == 0
+    # Without either record, nothing supports the link.
+    assert decide(db, [second], status).papers_removed == 1
+    assert list_papers(db, person) == []
 
 
 def test_missing_title_abstract_and_author(db, api):
