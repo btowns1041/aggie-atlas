@@ -1,7 +1,6 @@
 """The grant pages and their data. All grants here are FAKE."""
 
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +11,6 @@ from web.app import app
 from web.database import get_db
 from web.routes import grants as module
 
-PAGES = Path(module.__file__).parent.parent / "static" / "grants"
 TODAY = date(2027, 1, 7)
 
 
@@ -136,14 +134,6 @@ def test_a_withdrawn_grant_never_shows(client, db, add_grant):
     db.execute("UPDATE opportunities SET still_listed = false")
     assert titles(client) == []
     assert client.get(f"/api/grants/{grant}").status_code == 404
-
-
-def test_our_scripts_never_build_html_from_text():
-    scripts = list(PAGES.glob("*.js"))
-    assert scripts
-    for script in scripts:
-        text = script.read_text()
-        assert not any(word in text for word in ("innerHTML", "insertAdjacentHTML", "outerHTML"))
 
 
 @pytest.mark.parametrize("grant_id", [0, 999, 99999999999])

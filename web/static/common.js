@@ -1,13 +1,6 @@
 // Shared by every page. Text from outside sources goes in as plain text, never
 // as HTML, so a paper title cannot run code in the page.
 
-export function element(tag, text = "", className = "") {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-
 // Build an element: el("p", { class: "quiet" }, "Some text", el("strong", {}, "more"))
 // Text goes in as plain text. An attribute that starts with "on" is a function:
 // { onclick: save }. For an address from outside, use link, which checks it.
@@ -78,12 +71,9 @@ export function postJson(url, data) {
 
 // Good and Bad buttons for one result. resultType: Researcher, Opportunity, Company.
 export function ratingButtons({ testerType, query, resultType, resultId }) {
-  const box = element("div", "", "rating");
-  const message = element("span");
-  message.setAttribute("role", "status");
+  const message = el("span", { role: "status" });
   const buttons = ["good", "bad"].map((rating) => {
-    const button = element("button", rating === "good" ? "Good match" : "Bad match");
-    button.type = "button";
+    const button = el("button", { type: "button" }, rating === "good" ? "Good match" : "Bad match");
     button.addEventListener("click", async () => {
       buttons.forEach((item) => { item.disabled = true; });
       try {
@@ -101,6 +91,5 @@ export function ratingButtons({ testerType, query, resultType, resultId }) {
     });
     return button;
   });
-  box.append(...buttons, message);
-  return box;
+  return el("div", { class: "rating" }, buttons, message);
 }

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from web.app import STATIC_DIR
+
 TESTS = Path(__file__).with_name("common.test.mjs")
 
 
@@ -23,3 +25,13 @@ def test_shared_page_code(time_zone):
         env={**os.environ, "TZ": time_zone},
     )
     assert run.returncode == 0, run.stdout + run.stderr
+
+
+def test_our_scripts_never_build_html_from_text():
+    scripts = list(STATIC_DIR.rglob("*.js"))
+    assert scripts
+    for script in scripts:
+        text = script.read_text()
+        assert not any(word in text for word in ("innerHTML", "insertAdjacentHTML", "outerHTML")), (
+            script.name
+        )
