@@ -17,7 +17,8 @@ uv venv --python 3.12
 uv pip install -r requirements.txt
 createdb aggie_atlas
 cp .env.example .env
+.venv/bin/python -m db.create_tables
 .venv/bin/pytest
 ```
 
-The test passes when Python can reach the `aggie_atlas` database.
+Tests use their own database, named by `TEST_DATABASE_URL` in `.env`.

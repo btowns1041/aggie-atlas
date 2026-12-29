@@ -1,0 +1,163 @@
+# The ontology: what the data means, in plain words.
+#
+# Object types are things, link types are named relationships between them.
+# The API and pages read this file instead of hardcoding tables.
+#
+# - Each property name is also its column name.
+# - Properties are required unless marked "required: false".
+# - "status: planned" hides a type until it is built.
+#
+# Anything here can be shown to users. So never list name_matches (guesses about
+# who is who), match_labels, paper_checks or result_ratings.
+
+version: 1
+
+object_types:
+  Source:
+    label: Source
+    table: sources
+    primary_key: id
+    title_property: name
+    properties:
+      id: { type: integer, label: ID }
+      url: { type: string, label: Web address }
+      name: { type: string, label: Name }
+      license: { type: string, label: License, required: false }
+      fetched_at: { type: timestamp, label: Fetched }
+
+  Researcher:
+    label: Researcher
+    table: researchers
+    primary_key: id
+    title_property: name
+    properties:
+      id: { type: integer, label: ID }
+      name: { type: string, label: Name }
+      department: { type: string, label: Department }
+      profile_url: { type: string, label: Profile page, required: false }
+      takes_undergrads: { type: enum, label: Takes undergrads, values: ["yes", "no", unknown] }
+      takes_undergrads_source_id: { type: integer, label: Undergrad answer source ID, required: false }
+      source_id: { type: integer, label: Source ID }
+
+  Paper:
+    label: Paper
+    table: papers
+    primary_key: id
+    title_property: title
+    properties:
+      id: { type: integer, label: ID }
+      openalex_id: { type: string, label: OpenAlex ID }
+      title: { type: string, label: Title }
+      year: { type: integer, label: Year, required: false }
+      abstract: { type: string, label: Abstract, required: false }
+      source_id: { type: integer, label: Source ID }
+
+  Topic:
+    label: Topic
+    table: topics
+    primary_key: id
+    title_property: name
+    properties:
+      id: { type: integer, label: ID }
+      name: { type: string, label: Name }
+
+  # A grant already won.
+  Grant:
+    label: Grant
+    table: grants
+    primary_key: id
+    title_property: title
+    properties:
+      id: { type: integer, label: ID }
+      award_number: { type: string, label: Award number }
+      title: { type: string, label: Title }
+      abstract: { type: string, label: Abstract, required: false }
+      funder: { type: string, label: Funder }
+      starts_on: { type: date, label: Starts, required: false }
+      ends_on: { type: date, label: Ends, required: false }
+      source_id: { type: integer, label: Source ID }
+
+  # A grant that people can still apply for.
+  Opportunity:
+    label: Open grant
+    table: opportunities
+    primary_key: id
+    title_property: title
+    properties:
+      id: { type: integer, label: ID }
+      grants_gov_id: { type: string, label: Grants.gov ID }
+      opportunity_number: { type: string, label: Opportunity number }
+      title: { type: string, label: Title }
+      agency: { type: string, label: Agency }
+      description: { type: string, label: Description, required: false }
+      eligibility: { type: string, label: Who can apply, required: false }
+      opens_on: { type: date, label: Opens, required: false }
+      closes_on: { type: date, label: Deadline, required: false }
+      award_floor: { type: integer, label: Smallest award, unit: USD, required: false }
+      award_ceiling: { type: integer, label: Largest award, unit: USD, required: false }
+      source_id: { type: integer, label: Source ID }
+
+  Company:
+    label: Company
+    table: companies
+    primary_key: id
+    title_property: name
+    properties:
+      id: { type: integer, label: ID }
+      name: { type: string, label: Name }
+      job_page_url: { type: string, label: Job page }
+      description: { type: string, label: Description, required: false }
+      last_checked_on: { type: date, label: Last checked }
+      source_id: { type: integer, label: Source ID }
+
+  Major:
+    label: Major
+    table: majors
+    primary_key: id
+    title_property: name
+    properties:
+      id: { type: integer, label: ID }
+      name: { type: string, label: Name }
+
+link_types:
+  wrote:
+    label: wrote
+    from: Researcher
+    to: Paper
+    cardinality: many_to_many
+    link_table: { table: researcher_papers, from_column: researcher_id, to_column: paper_id }
+    properties:
+      name_on_paper: { type: string, label: Name on the paper, required: false }
+      school_on_paper: { type: string, label: School on the paper, required: false }
+
+  won:
+    label: won
+    from: Researcher
+    to: Grant
+    cardinality: many_to_many
+    link_table: { table: researcher_grants, from_column: researcher_id, to_column: grant_id }
+    properties:
+      role: { type: enum, label: Role, values: [lead, co-lead] }
+
+  about:
+    label: is about
+    from: Paper
+    to: Topic
+    cardinality: many_to_many
+    link_table: { table: paper_topics, from_column: paper_id, to_column: topic_id }
+    properties:
+      score: { type: float, label: OpenAlex score, required: false }
+
+  works_on:
+    label: works on
+    from: Company
+    to: Topic
+    cardinality: many_to_many
+    link_table: { table: company_topics, from_column: company_id, to_column: topic_id }
+
+  hires:
+    label: hires
+    from: Company
+    to: Major
+    cardinality: many_to_many
+    link_table: { table: company_majors, from_column: company_id, to_column: major_id }

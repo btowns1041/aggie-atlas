@@ -1,0 +1,18 @@
+/* Shared look. A page that needs more adds its own file. */
+:root {
+  color-scheme: light dark;
+  --blue: light-dark(#004684, #8fc1f5);
+  --line: light-dark(#d5dbe1, #3a444e);
+  --card: light-dark(#f6f8fa, #1c2329);
+}
+body {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 1rem;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+a { color: var(--blue); }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+.rating { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; }
+button, input, select { font: inherit; padding: .4rem .75rem; }
