@@ -62,10 +62,10 @@ async function show() {
   document.getElementById("name").textContent = researcher.name;
   say("");
   const content = document.getElementById("content");
-  content.append(el("p", {}, researcher.department), undergradLine(researcher));
+  content.append(
+    el("p", {}, researcher.department), sourceLine(researcher.source), undergradLine(researcher));
   if (researcher.profile_url) content.append(el("p", {}, link(researcher.profile_url, "Profile page")));
   content.append(
-    sourceLine(researcher.source),
     el("p", {}, pageLink(graphAddress("Researcher", researcher.id), "See the link graph")),
     topicSection(topics),
     el("section", {}, el("h2", {}, `Grants won (${grants.length})`), grants.length
