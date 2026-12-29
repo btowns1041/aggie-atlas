@@ -260,6 +260,17 @@ def test_running_again_keeps_a_persons_decision(api, db):
     ).fetchall() == [("F. Garcia", "FAKE new title")]
 
 
+@pytest.mark.xfail(strict=True, reason="the row switches to another person on the award")
+def test_running_again_keeps_the_person_a_row_is_about(api, db):
+    # A label and its pair ID belong to this name, so it must not change.
+    api.awards = [fake_award(1, "Fake Leader", ["Second Garcia"])]
+    person = add_researcher(db)
+    nsf.find_candidates(db, person)
+    api.awards = [fake_award(1, "Fake Leader", ["First Garcia, Jr.", "Second Garcia"])]
+    nsf.find_candidates(db, person, refresh=True)
+    assert db.execute("SELECT outside_name FROM name_matches").fetchall() == [("Second Garcia",)]
+
+
 # Loading grants
 
 
