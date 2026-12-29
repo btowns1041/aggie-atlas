@@ -2,7 +2,7 @@
 
 import pytest
 
-from grant_matching.matching import match_grants
+from grants.matching import match_grants
 
 
 @pytest.mark.skip(reason="Phase 5: Brandon writes match_grants")

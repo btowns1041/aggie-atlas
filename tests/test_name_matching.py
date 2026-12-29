@@ -6,7 +6,7 @@ when you are ready to work on that test.
 
 import pytest
 
-from name_matching.scoring import OutsideRecord, Person, score_name_match
+from matching.scoring import OutsideRecord, Person, score_name_match
 
 PERSON = Person(name="Zed Fakeman", department="Computer Science")
 not_written = pytest.mark.skip(reason="Phase 3: Brandon writes score_name_match")
