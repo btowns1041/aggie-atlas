@@ -10,7 +10,7 @@ from pathlib import Path
 from labeling import LABELS_FILE, PAIRS_FILE
 from labeling.labels import read_labels
 from labeling.pairs import TEST, TRAIN, read_pairs
-from name_matching.scoring import OutsideRecord, Person
+from matching.scoring import OutsideRecord, Person
 
 
 @dataclass(frozen=True)
