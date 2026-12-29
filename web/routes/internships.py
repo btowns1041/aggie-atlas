@@ -11,13 +11,15 @@ from internships import store
 from internships.topics import sort_typed_topics
 from internships.validate import parse_entry, split_list
 from web.database import Database
+from web.guards import NoZeroByte
 
 router = APIRouter()
 
 Id = Annotated[int, Path(gt=0, lt=2**31)]
 FilterId = Annotated[int | None, Query(gt=0, lt=2**31)]
 MAX_LIST_TEXT = 8000
-ListText = Annotated[str, Field(max_length=MAX_LIST_TEXT)]
+ListText = Annotated[str, NoZeroByte, Field(max_length=MAX_LIST_TEXT)]
+TypedTopics = Annotated[str, NoZeroByte, Query(max_length=MAX_LIST_TEXT)]
 
 
 class CompanyForm(BaseModel):
@@ -25,12 +27,12 @@ class CompanyForm(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[str, Field(max_length=1000)]
+    name: Annotated[str, NoZeroByte, Field(max_length=1000)]
     majors: ListText
     topics: ListText
-    job_page_url: Annotated[str, Field(max_length=4000)]
-    source_url: Annotated[str, Field(max_length=4000)]
-    last_checked_on: Annotated[str, Field(max_length=50)]
+    job_page_url: Annotated[str, NoZeroByte, Field(max_length=4000)]
+    source_url: Annotated[str, NoZeroByte, Field(max_length=4000)]
+    last_checked_on: Annotated[str, NoZeroByte, Field(max_length=50)]
 
 
 @router.get("/companies")
@@ -55,7 +57,7 @@ def company(company_id: Id, db: Database) -> dict:
 
 
 @router.get("/topic-check")
-def topic_check(db: Database, typed: Annotated[str, Query(max_length=MAX_LIST_TEXT)] = "") -> dict:
+def topic_check(db: Database, typed: TypedTopics = "") -> dict:
     """Which typed topics match exactly, and suggestions for the others."""
     matched, unmatched = sort_typed_topics(split_list(typed), store.paper_topic_names(db))
     return {

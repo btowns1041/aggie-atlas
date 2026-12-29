@@ -96,6 +96,22 @@ def test_a_failed_save_is_not_reported_as_saved(saved_db, monkeypatch, address, 
     assert saved_db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
 
 
-def test_a_zero_byte_is_refused(saved_db):
-    answer = client.post("/api/ratings", json={**RATING, "query": "FAKE\x00drones"})
+@pytest.mark.parametrize("address, body", [
+    ("/api/ratings", {**RATING, "query": "FAKE\x00drones"}),
+    *(("/api/internships/companies", {**COMPANY, field: "FAKE\x00"}) for field in COMPANY),
+])
+def test_a_zero_byte_is_refused_before_saving(saved_db, address, body):
+    answer = client.post(address, json=body)
     assert answer.status_code == 422
+    # From the shared check, so every page refuses it the same way.
+    assert "not allowed" in answer.json()["detail"][0]["msg"]
+
+
+@pytest.mark.parametrize("address", [
+    "/api/research/search?q=%00", "/api/grants?title=%00", "/api/grants?agency=%00",
+    "/api/internships/topic-check?typed=%00",
+])
+def test_a_zero_byte_is_refused_in_a_search(address):
+    answer = client.get(address)
+    assert answer.status_code == 422
+    assert "not allowed" in answer.json()["detail"][0]["msg"]
