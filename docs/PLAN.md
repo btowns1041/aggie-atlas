@@ -16,6 +16,17 @@ profiles and a tool that finds experts from pasted text. Do not copy it. This
 project starts from the student: "I like drones and know Python, which labs fit,
 and why?"
 
+## Who does what
+
+| Phase | Brandon | Claude |
+|---|---|---|
+| 1 | Interviews, department choice | Setup, database, test, CI, background research |
+| 2 | Checks each record by eye | Ontology, tables, OpenAlex and NSF loaders |
+| 3 | **Name matching**, labels, precision and recall | Department loading, labeling tool |
+| 4 | **Search ranking**, any embeddings, the search test | Page, link graph, showing reasons, rating buttons |
+| 5 | **Matching grants to people** | Grants.gov loader, deadlines, page |
+| 6 | Company choices from career fair lists | Tables, entry form, page |
+
 ## Keeping it free
 
 - Postgres runs on this Mac. Code and tests use a public GitHub repo with Actions.

@@ -16,10 +16,17 @@ Read `docs/PLAN.md` before starting work. It has the current step and what
   worktree folder. Do not start the next until the current one works and is
   merged to `main`.
 - Explain in plain, simple language. Avoid em dashes in writing.
-- Claude is a guide. Brandon writes the code himself, because he must be able to
-  explain it in interviews. Explain the idea, set one small step with a "done
-  when" check, then review and help debug. Do not write project code unless he
-  asks for it.
+- Brandon writes the AI/ML parts himself, because he must be able to explain them
+  in interviews: name matching, search ranking and embeddings, matching grants to
+  people, and measuring how well each one works. For those, Claude explains, sets
+  small steps, reviews and helps debug, and does not write the code.
+- Claude writes everything else (setup, tables, data loading, pages, tests, CI),
+  using parallel agents where the pieces do not touch the same files. End each
+  piece with a short plain explanation, so Brandon can explain it too.
+- Stop at the edge of an ML part. Leave a clear function name, inputs, outputs
+  and a failing or skipped test for Brandon to fill in, not a working version.
+- Only people can do these: student and professor interviews, checking records
+  by eye, labeling pairs and rating results. Never fill them in.
 - Spend no money. Use free tools and free API tiers only, never add a payment
   method, and save API responses in `data/` so nothing is fetched twice.
 - Say so when something is a bad idea or a result looks too good.
