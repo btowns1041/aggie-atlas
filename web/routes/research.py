@@ -1,6 +1,5 @@
 """Research map routes, under /api/research: search, one professor, link graph."""
 
-import logging
 from typing import Annotated
 
 import psycopg
@@ -13,10 +12,9 @@ from search import ranking
 from web.database import Database
 from web.graph import expand, fetch_object
 from web.guards import NoZeroByte
-from web.reasons import build_reason, linked_grants, linked_papers
+from web.reasons import linked_grants, linked_papers, with_reasons
 
 router = APIRouter()
-log = logging.getLogger(__name__)
 ONTOLOGY = load_ontology()
 MAX_RESULTS = 5
 
@@ -52,16 +50,13 @@ def search(q: Interest, db: Database) -> dict:
         # Say so. Never fall back to an ordinary list that looks like results.
         return {"built": False, "query": q, "results": [], "without_reason": 0}
 
-    results, without_reason = [], 0
-    for item in ranked[:MAX_RESULTS]:
-        researcher = load_researcher(db, item.researcher_id)
-        reason = build_reason(db, item.researcher_id, item.paper_ids, item.grant_ids)
-        if researcher is None or reason is None:
-            # Every match must show a reason, so this one cannot be shown.
-            log.warning("Search result %s has no paper or grant to show", item.researcher_id)
-            without_reason += 1
-            continue
-        results.append({"researcher": researcher, "reason": reason})
+    explained, without_reason = with_reasons(
+        db, [(item.researcher_id, item) for item in ranked[:MAX_RESULTS]]
+    )
+    results = [
+        {"researcher": load_researcher(db, item.researcher_id), "reason": reason}
+        for item, reason in explained
+    ]
     return {"built": True, "query": q, "results": results, "without_reason": without_reason}
 
 
