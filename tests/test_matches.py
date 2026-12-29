@@ -37,8 +37,6 @@ def test_list_matches_filters_and_keeps_id_order(db):
     assert [match["id"] for match in list_matches(db)] == [second, third, first]
     assert [match["id"] for match in list_matches(db, one, system="nsf")] == [third]
     assert list_matches(db, status="confirmed") == []
-    with pytest.raises(MatchError, match="no researcher with id 999"):
-        list_matches(db, 999)
 
 
 def test_an_older_answer_does_not_replace_newer_evidence(db):
@@ -51,6 +49,12 @@ def test_an_older_answer_does_not_replace_newer_evidence(db):
 
     assert [save("New", new), save("Old", old), save("Newest", new)] == [True, False, False]
     assert [match["outside_name"] for match in list_matches(db)] == ["Newest"]
+
+
+@pytest.mark.parametrize("read", [list_matches, list_papers, list_grants])
+def test_an_unknown_researcher_is_an_error_and_not_an_empty_list(db, read):
+    with pytest.raises(MatchError, match="no researcher with id 999"):
+        read(db, 999)
 
 
 # Deciding on matches

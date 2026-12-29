@@ -1,7 +1,12 @@
 """Matches between our professors and outside records, and what follows from them.
 
-A person confirms or rejects each match. Functions take a connection, return
-plain data and do not commit.
+A person confirms or rejects each match and checks each paper. The links between
+researchers and their papers and grants are never edited one by one. After every
+change they are worked out again from what is saved, so doing something twice, or
+in another order, ends the same way.
+
+Functions take a connection, return plain data and do not commit. MatchError
+means nothing was changed, and its text can be shown to the person.
 """
 
 import functools
@@ -279,6 +284,7 @@ def _refuse_second_owner(conn: psycopg.Connection, ids: list[int]) -> None:
 
 def list_papers(conn: psycopg.Connection, researcher_id: int, show_all: bool = False) -> list[dict]:
     """Papers not checked yet, or with show_all, every paper linked or checked."""
+    get_researcher(conn, researcher_id)
     return conn.cursor(row_factory=dict_row).execute(
         "SELECT p.id, p.year, p.title, l.id IS NOT NULL AS linked, l.name_on_paper,"
         " l.school_on_paper, c.verdict, c.note, s.url,"
@@ -306,7 +312,6 @@ def check_papers(
 
     Returns the papers that are not linked to the researcher afterwards.
     """
-    get_researcher(conn, researcher_id)
     ids = sorted(set(paper_ids))
     known = [paper["id"] for paper in list_papers(conn, researcher_id, show_all=True)]
     _refuse_missing(f"paper of researcher {researcher_id}", ids, known)
@@ -328,6 +333,8 @@ def check_papers(
 
 
 def list_grants(conn: psycopg.Connection, researcher_id: int) -> list[dict]:
+    """The grants linked to a researcher, newest first."""
+    get_researcher(conn, researcher_id)
     return conn.cursor(row_factory=dict_row).execute(
         "SELECT g.id, g.award_number, g.title, g.funder, g.starts_on, g.ends_on, l.role,"
         " l.name_match_id, s.url FROM researcher_grants l JOIN grants g ON g.id = l.grant_id"
