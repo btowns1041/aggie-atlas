@@ -66,3 +66,25 @@ your Phase 4 code expect a short question? What happens to them with 1,000 words
 Why this score and not another? What does it get wrong? How do you know it is
 better than the simple version? Who is left out, such as a new professor with no
 papers?
+
+## Results so far
+
+On 2026-12-31 Claude wrote both versions, by meaning and by words, at Brandon's
+request. Brandon labeled 24 open grants for one practice professor before anyone saw
+the scores. The page was shuffled and did not say where each grant came from.
+
+| Top 10 for Professor 1 | Fit |
+|---|---|
+| By meaning | 8 of 10 |
+| By words | 5 of 10 |
+| Random grants | 2 of 6 |
+
+- This is one professor, labeled by a student and not by the professor. It is an early
+  sign and not proof.
+- By meaning missed the NSF grant for historically Black colleges, which fits and which
+  by words ranked third.
+- By meaning wrongly showed a bioinformatics grant and one for Tribal colleges.
+- The labels only cover grants that one version picked, plus six random ones. Good
+  grants that neither version found are not counted.
+- Next: label the second practice professor, then the one kept aside. Do not change
+  the code because of one professor.
