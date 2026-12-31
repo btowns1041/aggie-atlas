@@ -223,3 +223,12 @@ CREATE TABLE IF NOT EXISTS result_ratings (
     rating      text NOT NULL CHECK (rating IN ('good', 'bad')),
     rated_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- Numbers that stand for the meaning of a paper or grant, for the search. Made by
+-- search/index.py from the text itself, so they can be deleted and made again.
+
+CREATE TABLE IF NOT EXISTS text_vectors (
+    id       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    text_key text NOT NULL UNIQUE,  -- a hash of the model name and the text
+    vector   real[] NOT NULL
+);

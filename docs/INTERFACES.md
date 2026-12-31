@@ -159,6 +159,15 @@ is blocked. Label made-up data FAKE.
 - `Person`: `name: str`, `department: str`
 - `OutsideRecord`: `system: str`, `name: str`, `evidence: dict` (above)
 
+## Search
+
+`search.ranking.rank_researchers(conn, query: str, limit: int = 5)` returns a
+`list[RankedResearcher]`, best first. Run `python -m search.index` after loading papers
+or grants. How it works and how good it is: `docs/ML_PHASE4.md`.
+
+- `RankedResearcher`: `researcher_id: int`, `score: float`, `paper_ids` and
+  `grant_ids: tuple[int, ...]`
+
 ## Parts Brandon writes
 
 Each is a stub that raises `NotImplementedError`, with a skipped test. Nobody else
@@ -167,11 +176,8 @@ it catches that error, and never show made-up scores.
 
 | Phase | File | Function | Returns |
 |---|---|---|---|
-| 4 | `search/ranking.py` | `rank_researchers(conn, query: str, limit: int = 5)` | `list[RankedResearcher]`, best first |
 | 5 | `grants/matching.py` | `match_grants(conn, researcher_id: int, open_opportunity_ids: Sequence[int], limit: int = 10)` | `list[GrantMatch]`, best first |
 
-- `RankedResearcher`: `researcher_id: int`, `score: float`, `paper_ids` and
-  `grant_ids: tuple[int, ...]`
 - `GrantMatch`: `opportunity_id: int`, `score: float`, `paper_ids` and
   `grant_ids: tuple[int, ...]`
 
