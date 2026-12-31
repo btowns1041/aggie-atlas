@@ -24,7 +24,7 @@ and why?"
 | 1 | Interviews, department choice | Setup, database, test, CI, background research |
 | 2 | Checks each record by eye | Ontology, tables, OpenAlex and NSF loaders |
 | 3 | Typing in professors, labels | Department loading, labeling tool, name matching and measuring code |
-| 4 | **Search ranking**, any embeddings, the search test | Page, link graph, showing reasons, rating buttons |
+| 4 | The search test: collecting and labeling real searches | Search ranking, AI model, measuring code, page, link graph, showing reasons, rating buttons |
 | 5 | **Matching grants to people** | Grants.gov loader, deadlines, page |
 | 6 | Company choices from career fair lists | Tables, entry form, page |
 
@@ -126,8 +126,8 @@ are in `docs/ML_PHASE3.md`.
 
 - [ ] First, build the search test: about 20 real student interests, with good
       answers labeled before any search code exists
-- [ ] Postgres full-text search as the baseline. Add embeddings only if they beat
-      it on the same test
+- [x] Postgres full-text search as the baseline. Add embeddings only if they beat
+      it on the same test. They tied, and are used anyway. `docs/ML_PHASE4.md` says why
 - [ ] A reason with every result, built from real papers and grants
 - [ ] Simple search page, then the link graph
 - [ ] Test with about 10 students and 2 professors. They mark each result good

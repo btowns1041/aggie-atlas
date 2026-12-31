@@ -1,16 +1,79 @@
-# Phase 4: your part, the search
+# Phase 4: the search
 
-The page, reasons and rating buttons are done. You write the part that decides
-**which professors fit an interest**, and the part that **measures it**.
+Claude wrote the search and the measure. Brandon collected and labeled the searches
+used to test it.
 
-| File | You write |
+| File | What it does |
 |---|---|
-| `search/test_set.csv` | About 20 real interests and the professors that fit each |
+| `search/test_set.csv` | 12 real student searches and the professors that fit each |
 | `search/evaluation.py` | `score_results`: how good is one list of results? |
 | `search/ranking.py` | `rank_researchers`: up to five professors, best first |
+| `search/model.py` | Asks the small AI model on this computer |
+| `search/index.py` | Works out the numbers for every paper and grant |
+| `search/measure.py` | Scores both searches |
 
-`rank_researchers` also returns the `paper_ids` and `grant_ids` that made each
-person fit. The page shows them as the reason. A result with none is not shown.
+## How it works
+
+There are two searches. Both give a professor the average of their best five papers
+and grants, because adding them all up would only find whoever published the most.
+
+- **By words:** finds papers and grants that contain the words of a topic. A list
+  such as "drones, C++ and AI" is split into three topics first.
+- **By meaning:** the all-minilm model turns the interest, and every title and
+  abstract, into 384 numbers. Similar numbers mean a similar meaning, so "IoT" can
+  match "embedded systems". It runs in Ollama on this computer.
+
+The app searches by meaning, and falls back to words when the model is not running.
+Nobody is shown when the best score is too low.
+
+```bash
+ollama pull all-minilm
+.venv/bin/python -m search.index     # after loading papers or grants
+.venv/bin/python -m search.measure   # score the practice searches
+```
+
+## The measure
+
+The share of the places that hold a good professor. There are as many places as
+results, or as good professors that could have been shown (at most five), whichever is
+more. When nobody fits, an empty list gets 1 and anything else gets 0. It was chosen
+before any search was written.
+
+## Results, 2026-12-31
+
+| | Practice (7) | Final (5) |
+|---|---|---|
+| **By meaning** | 0.84 | 0.60 |
+| **By words** | 0.43 | 0.60 |
+| Five random professors | 0.30 | 0.26 |
+| Never finding anybody | 0.43 | 0.40 |
+
+- **On the final searches there is no clear difference.** Meaning won one, lost one
+  and tied three.
+- On practice, meaning won four, lost none and tied three. But its cutoff was picked on
+  those same searches, so 0.84 is too kind.
+- **Both missed the robotics search.** Words showed five wrong people and meaning
+  showed nobody.
+- Meaning wrongly showed two people for UX design. Words wrongly showed five for the
+  medical search.
+- 12 searches are few, and four are so broad that random picks do well. Claude helped
+  with six of the 12 answers, and had seen the final searches while writing the code.
+- Letu Qingge came up for "embedded systems" with papers that seem to fit, but was not
+  labeled. The label was not changed after seeing the result.
+
+**Decision.** The plan said to add the AI model only if it beat the word search on the
+same test, and it tied. Brandon chose to use it anyway on 2026-12-31. When nobody fits,
+it showed fewer wrong people: two in one search, against seven in three searches. That
+is a judgment, not something the final test proved.
+
+The final searches are now used up. A changed search needs new ones.
+
+## What could be better
+
+- A professor with fewer than five records gets a lower average, so somebody new, or
+  with few papers loaded, is hard to find.
+- A long list of topics becomes one blurred meaning. Searching each topic alone may
+  help, but was worse on practice at telling when nobody fits.
 
 ## Why the test comes first
 
@@ -22,39 +85,6 @@ code. Git then proves the order.
 Beware of an easy score. With about 15 professors, five random ones will
 include some good ones. Work out what random picks would score, and always report
 your number next to it.
-
-## Small steps
-
-1. **Collect interests.** Use students' exact words from `docs/problem-notes.md`
-   and later interviews. Never make one up.
-   *Done when:* about 20 rows are in, each marked `practice` or `final`.
-2. **Label them** by reading, with no search. Write `none` when nobody fits.
-   *Done when:* `python -m search.test_set` reports no unknown names, and the
-   file is committed.
-3. **Choose the measure.** One option is the share of the results shown that are
-   good (precision at 5). If only 2 professors fit, can a perfect search reach 1?
-   What should an interest with nobody good score? Write your answers down.
-   *Done when:* the tests in `tests/test_search_evaluation.py` run and pass,
-   with your own cases added.
-4. **Learn full-text search** in `psql`, with no Python. Look up `to_tsvector`,
-   `websearch_to_tsquery` and `ts_rank` in the Postgres manual. Try "I like drones
-   and know Python". Why might it find nothing?
-   *Done when:* you can explain what each one does to that sentence.
-5. **Build the baseline** in `rank_researchers`. The hard question: a professor
-   has many papers, so how do they become one score? If you add them up, who wins
-   unfairly? Pass the query as a parameter, never glued into the SQL.
-   *Done when:* the tests in `tests/test_search_ranking.py` run and pass.
-6. **Measure on `practice`.** Look at each bad result and write down why it
-   happened. Change one thing at a time.
-   *Done when:* you have a score, the random score, and a list of failures.
-7. **Try embeddings, only if the failures call for them.** They turn text into
-   numbers so that "UAV" lands near "drone", which word search misses. A small
-   open model that runs on this Mac is `all-MiniLM-L6-v2` from the
-   `sentence-transformers` package. Read its model card for the license and how
-   much text it reads before cutting off. It is free, but a large download.
-   *Done when:* both searches have a score on the same `practice` rows.
-8. **Score `final` once** with each search, then stop changing things.
-   *Done when:* the numbers are in the docs, even if they are bad.
 
 ## A fair comparison
 
