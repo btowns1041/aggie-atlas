@@ -1,8 +1,8 @@
-"""Work out the numbers for every paper and grant, for the search by meaning.
+"""Work out the numbers for every paper, past grant and open grant, for matching by meaning.
 
     python -m search.index
 
-Run it after loading papers or grants. Only new or changed text is worked out.
+Run it after loading any of them. Only new or changed text is worked out.
 """
 
 import hashlib
@@ -17,11 +17,12 @@ TEXT_LENGTH = 900  # characters. The model stops reading soon after this
 _RECORDS = """
 SELECT 'paper', id, title, abstract FROM papers
 UNION ALL SELECT 'grant', id, title, abstract FROM grants
+UNION ALL SELECT 'opportunity', id, title, description FROM opportunities
 """
 
 
 def read_texts(conn: psycopg.Connection) -> dict[tuple[str, int], str]:
-    """The text that stands for each paper and grant: its title, then its abstract."""
+    """The text that stands for each record: its title, then its abstract or description."""
     return {
         (kind, record_id): f"{title}. {abstract or ''}"[:TEXT_LENGTH]
         for kind, record_id, title, abstract in conn.execute(_RECORDS)
