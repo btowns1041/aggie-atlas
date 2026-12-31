@@ -1,7 +1,7 @@
 # Internship map
 
 Lists companies by major and topic, and shows A&T labs that share a topic with
-each one. A person types in every company. Nothing here collects from job boards,
+each one. A person opens every job page before it is added. Nothing here collects from job boards,
 and being listed does not mean a company is hiring.
 
 ## Add 30 to 50 companies
@@ -17,7 +17,7 @@ and being listed does not mean a company is hiring.
    | Column | What to type |
    |---|---|
    | `name` | the company's name |
-   | `majors` | majors it asks for, with `;` between them. `All majors` if it takes everyone |
+   | `majors` | majors it asks for, with `;` between them. `All majors` if it takes everyone. Empty if its page does not say: never guess |
    | `topics` | what it works on, with `;` between them. May be empty |
    | `job_page_url` | the job or careers page on the company's own site |
    | `source_url` | the page where you found the company |

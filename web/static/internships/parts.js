@@ -14,7 +14,12 @@ export function checkedLine(company, staleAfterDays) {
     `Warning: this may be out of date. ${text}, more than ${staleAfterDays} days ago.`);
 }
 
-export function tagLine(label, names) {
+// Many job pages do not say which majors they want. Never guess.
+export function majorsLine(majors) {
+  return tagLine("Majors", majors, "not listed. Check the job page");
+}
+
+export function tagLine(label, names, whenEmpty = "none entered") {
   return el("p", {}, `${label}: `,
-    names.length ? names.map((name) => el("span", { class: "tag" }, name)) : "none entered");
+    names.length ? names.map((name) => el("span", { class: "tag" }, name)) : whenEmpty);
 }

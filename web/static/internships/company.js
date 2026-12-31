@@ -1,5 +1,5 @@
 import { el, getJson, link, notice, postJson, sourceLine } from "/common.js";
-import { checkedLine, companyId, tagLine } from "./parts.js";
+import { checkedLine, companyId, majorsLine, tagLine } from "./parts.js";
 
 const box = document.querySelector("#company");
 const id = companyId();
@@ -48,7 +48,7 @@ function show({ company, labs, stale_after_days: days }, message) {
     checkedLine(company, days),
     el("p", {}, link(company.job_page_url, `${company.name} job page`)),
     el("p", { class: "quiet" }, "Being listed here does not mean this company is hiring."),
-    tagLine("Majors", company.majors),
+    majorsLine(company.majors),
     tagLine("Topics", company.topics),
     sourceLine(company.source),
     el("div", { class: "row" }, button,

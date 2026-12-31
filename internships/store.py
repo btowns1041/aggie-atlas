@@ -187,12 +187,18 @@ def list_companies(
     major_id: int | None = None,
     topic_id: int | None = None,
 ) -> list[dict]:
-    """Companies in alphabetical order. One that takes all majors fits every major."""
+    """Companies in alphabetical order.
+
+    One that takes all majors fits every major. One with no majors listed is kept
+    too, because it may take them. The page says that its majors are not listed.
+    """
     with conn.cursor(row_factory=dict_row) as cur:
         rows = cur.execute(
             _COMPANY
             + """
-            WHERE (%(major)s::int IS NULL OR EXISTS (
+            WHERE (%(major)s::int IS NULL
+                   OR NOT EXISTS (SELECT 1 FROM company_majors WHERE company_id = c.id)
+                   OR EXISTS (
                       SELECT 1 FROM company_majors cm JOIN majors m ON m.id = cm.major_id
                       WHERE cm.company_id = c.id
                         AND (m.id = %(major)s OR lower(m.name) = lower(%(all)s))))

@@ -190,6 +190,15 @@ def test_filters(db):
     assert names(major_id=major["Computer Science"], topic_id=topic["Cells"]) == []
 
 
+def test_a_company_with_no_majors_listed_is_not_hidden_by_the_filter(db):
+    store.save_company(db, entry("FAKE A", majors=("Biology",)))
+    store.save_company(db, entry("FAKE B", majors=("Art",)))
+    store.save_company(db, entry("FAKE C", majors=()))
+    biology = next(m["id"] for m in store.filter_choices(db)["majors"] if m["name"] == "Biology")
+    found = store.list_companies(db, TODAY, major_id=biology)
+    assert [(c["name"], c["majors"]) for c in found] == [("FAKE A", ["Biology"]), ("FAKE C", [])]
+
+
 def test_labs_come_with_the_shared_topic_and_papers(db):
     add_paper(db, "FAKE Zed", "Z1", ["Robotics", "Cells"])
     for number, year in enumerate((2020, 2024, None, 2022)):
