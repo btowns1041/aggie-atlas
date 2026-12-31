@@ -75,7 +75,6 @@ def test_web_links_are_accepted(url):
         ({"name": " "}, "name is missing"),
         ({"name": "A" * 201}, "name is longer"),
         ({"name": "FAKE\u202e"}, "hidden character"),
-        ({"majors": ";"}, "majors is missing"),
         ({"job_page_url": "https://www.linkedin.com/company/x"}, "job board"),
         ({"last_checked_on": ""}, "last_checked_on is missing"),
         ({"last_checked_on": "12/29/2026"}, "must look like"),
@@ -94,7 +93,7 @@ def test_bad_values_say_what_is_wrong(changes, expected):
 def test_every_problem_is_reported_at_once():
     _, problems = parse_entry({}, TODAY)
 
-    assert len(problems) == 5
+    assert len(problems) == 4
 
 
 def test_csv_keeps_good_rows_and_explains_bad_ones():
@@ -137,3 +136,8 @@ def test_only_exact_topic_names_match():
 def test_suggestions_work_in_both_directions_and_skip_tiny_text():
     assert suggest_topics("applied robotics", ["Robotics", "AI"]) == ["Robotics"]
     assert suggest_topics("ai", ["AI in Medicine"]) == []
+
+
+def test_majors_may_be_left_empty_when_the_job_page_does_not_say():
+    found, problems = parse_entry(raw(majors=" ; "), TODAY)
+    assert problems == [] and found.majors == ()

@@ -1,5 +1,5 @@
 import { el, getJson, link, notice, sourceLine } from "/common.js";
-import { checkedLine, tagLine } from "./parts.js";
+import { checkedLine, majorsLine, tagLine } from "./parts.js";
 
 const list = document.querySelector("#companies");
 const count = document.querySelector("#count");
@@ -11,7 +11,7 @@ function card(company, staleAfterDays) {
     { class: "card" },
     el("h2", {}, el("a", { href: `/internships/company.html?id=${company.id}` }, company.name)),
     checkedLine(company, staleAfterDays),
-    tagLine("Majors", company.majors),
+    majorsLine(company.majors),
     tagLine("Topics", company.topics),
     el("p", {}, link(company.job_page_url, `${company.name} job page`)),
     sourceLine(company.source),

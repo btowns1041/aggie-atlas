@@ -120,8 +120,6 @@ def parse_entry(
             problems.append(f"{field} has an item longer than {MAX_ITEM} characters")
         if any(_has_hidden_characters(item) for item in items):
             problems.append(f"{field} contains a hidden character")
-    if not lists["majors"]:
-        problems.append(f'majors is missing (type "{ALL_MAJORS}" if it takes everyone)')
 
     urls = {}
     for field in ("job_page_url", "source_url"):
