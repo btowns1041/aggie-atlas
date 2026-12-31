@@ -23,7 +23,7 @@ and why?"
 |---|---|---|
 | 1 | Interviews, department choice | Setup, database, test, CI, background research |
 | 2 | Checks each record by eye | Ontology, tables, OpenAlex and NSF loaders |
-| 3 | **Name matching**, labels, precision and recall | Department loading, labeling tool |
+| 3 | Typing in professors, labels | Department loading, labeling tool, name matching and measuring code |
 | 4 | **Search ranking**, any embeddings, the search test | Page, link graph, showing reasons, rating buttons |
 | 5 | **Matching grants to people** | Grants.gov loader, deadlines, page |
 | 6 | Company choices from career fair lists | Tables, entry form, page |
@@ -113,13 +113,14 @@ This was the first draft. The real tables are in `db/schema.sql` and explained i
 
 ## Phase 3: whole department and name matching
 
-- [ ] Load the whole department
-- [ ] Name matching: is this "J. Smith" our Dr. Smith? Brandon writes this
-- [ ] Hand-label about 200 pairs. Include hard ones, such as shared last names
+- [x] Load the whole department
+- [x] Name matching: is this "J. Smith" our Dr. Smith?
+- [x] Hand-label about 200 pairs (139 done). Include hard ones, such as shared last names
       and initials, because random pairs make the score look too good
-- [ ] Set some pairs aside, and never use them for tuning
+- [x] Set some pairs aside, and never use them for tuning
 
-**Done when:** precision and recall on the set-aside pairs are written down.
+**Done when:** precision and recall on the set-aside pairs are written down. They
+are in `docs/ML_PHASE3.md`.
 
 ## Phase 4: search and student test
 
