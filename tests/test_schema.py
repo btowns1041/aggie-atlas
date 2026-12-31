@@ -15,7 +15,8 @@ from tests.fake_matches import add_match, add_paper, add_person
 ONTOLOGY = load_ontology()
 # Never shown to users, so left out of the ontology on purpose.
 HIDDEN_TABLES = {
-    "name_matches", "match_labels", "match_papers", "paper_checks", "result_ratings"
+    "name_matches", "match_labels", "match_papers", "paper_checks", "result_ratings",
+    "text_vectors",
 }
 SQL_TYPES = {
     "string": {"text"},

@@ -3,6 +3,8 @@
     python -m search.measure           # practice searches, with every result
     python -m search.measure --final   # final searches. Run once, at the very end
 
+Both searches are scored, by words and by meaning.
+
 Two simple stand-ins are scored too. A search that does not beat both is not worth
 having: five random professors, and never finding anybody.
 """
@@ -14,7 +16,7 @@ import psycopg
 
 from db.connection import connect
 from search.evaluation import random_score, score_results
-from search.ranking import RankedResearcher, rank_researchers
+from search.ranking import RankedResearcher, rank_by_meaning, rank_by_words
 from search.test_set import SearchCase, load_test_set
 
 Search = Callable[[psycopg.Connection, str], list[RankedResearcher]]
@@ -53,13 +55,17 @@ def main() -> None:
     cases = [case for case in load_test_set() if case.group == group]
     if not cases:
         parser.exit(1, f"No {group} searches are labeled yet.\n")
+    averages = []
     with connect() as conn:
-        rows = measure(conn, cases, rank_researchers)
-    for row in rows:
-        print(f"{row['score']:.2f} (random {row['random']:.2f})  {row['interest']}")
-        print(f"     right: {', '.join(row['right']) or 'none'}. "
-              f"wrong: {', '.join(row['wrong']) or 'none'}. {row['good']} fit")
-    print(f"\n{len(rows)} {group} searches. Search {average(rows, 'score'):.2f},"
+        for name, search in (("By words", rank_by_words), ("By meaning", rank_by_meaning)):
+            rows = measure(conn, cases, search)
+            print(f"\n{name}")
+            for row in rows:
+                print(f"{row['score']:.2f} (random {row['random']:.2f})  {row['interest']}")
+                print(f"     right: {', '.join(row['right']) or 'none'}. "
+                      f"wrong: {', '.join(row['wrong']) or 'none'}. {row['good']} fit")
+            averages.append(f"{name.lower()} {average(rows, 'score'):.2f}")
+    print(f"\n{len(rows)} {group} searches: {', '.join(averages)},"
           f" random {average(rows, 'random'):.2f},"
           f" never finding anybody {average(rows, 'nobody'):.2f}")
 
