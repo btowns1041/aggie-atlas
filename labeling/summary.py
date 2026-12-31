@@ -87,6 +87,14 @@ def _card(conn: psycopg.Connection, person_id: int, name: str, url: str | None) 
     )
 
 
+def professor_card(conn: psycopg.Connection, person_id: int) -> str:
+    """One professor's topics, newest grants and newest papers, as HTML."""
+    row = conn.execute(
+        "SELECT id, name, profile_url FROM researchers WHERE id = %s", (person_id,)
+    ).fetchone()
+    return _card(conn, *row)
+
+
 def _years(start, end) -> str:
     return f"{start.year if start else '?'} to {end.year if end else '?'}"
 
