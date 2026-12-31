@@ -150,6 +150,15 @@ the connection, which commits at the end if nothing failed.
 `db` fixture, or `saved_db` when the code opens its own connection. The internet
 is blocked. Label made-up data FAKE.
 
+## Name matching
+
+`matching.scoring.score_name_match(person: Person, record: OutsideRecord)` returns a
+`float` from 0 to 1. Nothing in the app uses it yet.
+`python -m matching.evaluate` measures it. Results are in `docs/ML_PHASE3.md`.
+
+- `Person`: `name: str`, `department: str`
+- `OutsideRecord`: `system: str`, `name: str`, `evidence: dict` (above)
+
 ## Parts Brandon writes
 
 Each is a stub that raises `NotImplementedError`, with a skipped test. Nobody else
@@ -158,12 +167,9 @@ it catches that error, and never show made-up scores.
 
 | Phase | File | Function | Returns |
 |---|---|---|---|
-| 3 | `matching/scoring.py` | `score_name_match(person: Person, record: OutsideRecord)` | `float`, from 0 to 1 |
 | 4 | `search/ranking.py` | `rank_researchers(conn, query: str, limit: int = 5)` | `list[RankedResearcher]`, best first |
 | 5 | `grants/matching.py` | `match_grants(conn, researcher_id: int, open_opportunity_ids: Sequence[int], limit: int = 10)` | `list[GrantMatch]`, best first |
 
-- `Person`: `name: str`, `department: str`
-- `OutsideRecord`: `system: str`, `name: str`, `evidence: dict` (above)
 - `RankedResearcher`: `researcher_id: int`, `score: float`, `paper_ids` and
   `grant_ids: tuple[int, ...]`
 - `GrantMatch`: `opportunity_id: int`, `score: float`, `paper_ids` and

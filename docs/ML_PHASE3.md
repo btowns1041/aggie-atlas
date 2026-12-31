@@ -1,12 +1,12 @@
 # Phase 3 starting guide: name matching
 
-You write this part. Everything around it is ready.
+Done for Computer Science. The results are below.
 
 ## The problem
 
 OpenAlex says "J. Smith" wrote a paper. Is that our Dr. Jane Smith, or somebody
 else? One person can appear under several spellings, and one spelling can cover
-several people. Your function gives each pair a score from 0 (different people) to
+several people. The function gives each pair a score from 0 (different people) to
 1 (same person). It only suggests. A person still confirms unclear cases.
 
 ## Get your data ready
@@ -26,17 +26,34 @@ Labels are saved in the `match_labels` table. For a backup copy, run
 Quit labeling at any time with `q` and run it again to go on. Use "unsure" when
 the evidence does not settle it. A guess makes your measurements wrong.
 
-## What you fill in
+## How the score works
 
-`score_name_match(person, record)` in `matching/scoring.py`.
+`score_name_match(person, record)` in `matching/scoring.py` compares names only.
 
-- `person` has `name` and `department`.
-- `record` has `system` ("openalex" or "nsf"), `name`, and `evidence`, a
-  dictionary described in `docs/INTERFACES.md`. Evidence is often missing.
+1. The last names must agree. If they do not, the score is 0. Half of a double
+   last name counts for less.
+2. The first names then decide:
 
-Get labeled pairs with `load_labeled_pairs(conn, "train")` from
-`labeling/dataset.py`, where `conn` comes from `connect()` in `db/connection.py`.
-Each has `person`, `record` and `is_same`. Unsure pairs are left out.
+| First names | Example, for Jane Smith | Score |
+|---|---|---|
+| The same | Jane Smith | 1.0 |
+| Swapped without a comma | Smith Jane | 0.9 |
+| One given name in common | Mary Jane Smith | 0.8 |
+| Short form | Jan Smith | 0.7 |
+| Only an initial | J. Smith | 0.6 |
+| No first name, or another middle initial | Smith | 0.3 |
+| Another first name | Ann Smith | 0.1 |
+
+The best spelling on a record counts. The numbers are judgments, not learned. Only
+their order matters, because the cutoff is picked from the labels.
+
+**What it cannot do:** tell apart two people with the same name. It gives both 1.0.
+Topics or years might help, but a clue should only be added once the training
+labels show that it does. The school does not help, because our searches only
+return records that mention A&T.
+
+**Which mistake is worse:** a wrong match, because it puts somebody else's papers
+on a professor's page. So the cutoff favors precision (it uses F0.5).
 
 ## Ideas to read about
 
@@ -50,23 +67,40 @@ Each has `person`, `record` and `is_same`. Unsure pairs are left out.
 - **Data leakage:** learning something from the test pairs before the final
   measurement, which makes the score look better than it is.
 
-## Small steps
+## Results
 
-| Step | Done when |
-|---|---|
-| 1. Label the pairs | Every pair has an answer, and you can describe three hard ones |
-| 2. Read 20 training pairs and list what helped you decide | You have a written list of clues, and know which are in `evidence` |
-| 3. Choose, before coding, which mistake is worse: a wrong match or a missed one | You wrote one sentence with your reason |
-| 4. Write the simplest score you can explain, using only the names | The skipped tests in `tests/test_name_matching.py` pass with the skips removed |
-| 5. Write your own precision and recall code | It gives the right answer on 5 made-up pairs you worked out on paper |
-| 6. Measure on the training pairs and read every mistake | You have grouped the mistakes by cause |
-| 7. Add one clue at a time and measure again | You can say what each clue changed, and you removed any that did not help |
-| 8. Pick the score that counts as a match, using training pairs only | The number and the reason are written down |
-| 9. Load `"test"` and measure once | Precision and recall are written down with the number of pairs, even if they are low |
+Measured on 2026-12-30. Brandon labeled 139 pairs for 17 Computer Science
+professors. The code was written before any label existed. The cutoff, 1.00, was
+picked from the training pairs, and the test pairs were measured once.
+
+| Test pairs (5 professors) | Precision | Recall | Pairs |
+|---|---|---|---|
+| All | 94% (15 of 16) | 88% (15 of 17) | 40 |
+| NSF | 100% (9 of 9) | 100% (9 of 9) | 17 |
+| OpenAlex | 86% (6 of 7) | 75% (6 of 8) | 23 |
+
+| Training pairs (12 professors) | Precision | Recall | Pairs |
+|---|---|---|---|
+| All | 96% (45 of 47) | 98% (45 of 46) | 99 |
+| NSF | 100% (31 of 31) | 100% (31 of 31) | 48 |
+| OpenAlex | 88% (14 of 16) | 93% (14 of 15) | 51 |
+
+**How to read this**
+
+- OpenAlex is the real test. NSF pairs are easy, and they lift the total.
+- The test is small. One more OpenAlex mistake would move recall by about 12 points.
+- In training, both wrong matches were other people with the same name, in medical
+  fields. The one miss was a record with only initials.
+- No pair was marked unsure, and nobody has labeled the pairs a second time, so
+  some labels may be wrong.
+- The plan asked for about 200 pairs. There are 139.
+
+These test pairs are now used up. If the score changes, measure it on newly labeled
+professors, such as another department.
 
 ## Traps
 
-- **Do not tune on the test group.** If you change the code after step 9, that
+- **Do not tune on the test group.** If you change the code after the final test, that
   test result no longer counts as a fair one. You will see the test pairs while
   labeling, so take your clue list from training pairs only.
 - **The pairs are picked to be hard**, so your result describes these pairs. It is
