@@ -142,6 +142,14 @@ def fetch_author_papers(author_id: str, limit: int = 5) -> list[dict]:
     return papers[:limit]
 
 
+def fetch_all_papers(author_id: str, spending: Spending | None = None) -> list[dict]:
+    """Every paper of one author record, as OpenAlex sends it. Saves nothing in the database."""
+    works, _ = _fetch_all(
+        "works", _works_question(author_id), LIST_COST, False, spending or Spending()
+    )
+    return [work for work, _ in works]
+
+
 def load_papers(
     conn: psycopg.Connection,
     researcher_id: int | None = None,

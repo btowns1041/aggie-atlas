@@ -15,6 +15,11 @@ when all of these are true:
 4. No other professor of ours could own the same record.
 5. The OpenAlex record has at least 5 papers. A tiny record is often a paper that
    OpenAlex gave to the wrong person, and the name cannot show that.
+6. Most papers in the OpenAlex record link up with the professor's papers at A&T. If not,
+   the record may hold several people with one name. matching/links.py explains how.
+
+Part 6 reads the papers of the records that pass the other parts. It uses saved copies
+when there are any, and otherwise a little of the free OpenAlex allowance.
 
 Records with a different first or last name are counted apart. They are very likely
 somebody else, but a few are our own professor misspelled, so they are never rejected
@@ -27,13 +32,16 @@ after a new search finds somebody else with the name.
 
 import argparse
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import psycopg
 from psycopg.rows import dict_row
 
 from db.connection import connect
+from loaders.fetch import FetchError
 from loaders.matches import decide
+from loaders.openalex import NCAT, LoaderError, Spending, fetch_all_papers
+from matching.links import unlinked_share
 from matching.scoring import (
     OTHER_FIRST,
     OutsideRecord,
@@ -45,6 +53,7 @@ from matching.scoring import (
 SCHOOL = "North Carolina Agricultural and Technical State University"
 RECENT_YEARS = 3  # a judgment: people do not publish every year
 FEWEST_PAPERS = 5  # a judgment, after 3 wrong records in Biology with 1 paper each
+MOST_UNLINKED = 1 / 3  # a judgment. Three mixed records had 46% or more
 SAME = 1.0
 
 _RECORDS = """
@@ -70,6 +79,7 @@ class Record:
     outside: OutsideRecord
     fetched_year: int
     answer: bool | None = None  # True: theirs. False: somebody else's. None: not said
+    mixed: bool = False  # the papers may be from several people
 
 
 def find_clear(records: list[Record]) -> set[int]:
@@ -81,7 +91,9 @@ def find_clear(records: list[Record]) -> set[int]:
             owners[record.outside_id].add(record.researcher_id)
     searched, shared = set(), set()
     for record in same_name:
-        if record.outside.system == "openalex" and (record.answer or not _is_tiny(record)):
+        if record.outside.system == "openalex" and (
+            record.answer or not (_is_tiny(record) or record.mixed)
+        ):
             searched.add(record.researcher_id)
         if record.answer is False or (record.answer is None and not _works_here_now(record)):
             shared.add(record.researcher_id)
@@ -93,8 +105,29 @@ def find_clear(records: list[Record]) -> set[int]:
         and compare_names(record.person.name, record.outside.name) == SAME
         and _works_here_now(record)
         and not _is_tiny(record)
+        and not record.mixed
         and (record.outside.system != "openalex" or len(owners[record.outside_id]) == 1)
     }
+
+
+def _find_mixed(records: list[Record]) -> dict[int, float]:
+    """{match id: share of papers that do not link up}, for records with too many.
+
+    Only looks at records that are clear otherwise, so it asks OpenAlex for little.
+    """
+    clear, spending, mixed = find_clear(records), Spending(), {}
+    for record in records:
+        if record.id in clear and record.outside.system == "openalex":
+            papers = fetch_all_papers(record.outside_id, spending)
+            share = unlinked_share(record.outside_id, NCAT, papers)
+            if share > MOST_UNLINKED:
+                mixed[record.id] = share
+    return mixed
+
+
+def _find_clear_unmixed(records: list[Record]) -> tuple[set[int], dict[int, float]]:
+    mixed = _find_mixed(records)
+    return find_clear([replace(r, mixed=r.id in mixed) for r in records]), mixed
 
 
 def has_other_name(name: str, outside_name: str, evidence: dict) -> bool:
@@ -147,11 +180,12 @@ class Plan:
     take_back: list[dict]
     left: list[dict]  # for a person
     other_name: list[dict]  # very likely somebody else. Folded away on the review page
+    mixed: dict[int, float]  # {match id: share of its papers that do not link up}
 
 
 def plan(conn: psycopg.Connection) -> Plan:
     rows = _read(conn)
-    clear = find_clear([_record(row, _answer(row)) for row in rows])
+    clear, mixed = _find_clear_unmixed([_record(row, _answer(row)) for row in rows])
     accept, take_back, left, other_name = [], [], [], []
     for row in rows:
         ours = row["decided_by"] == "rule"
@@ -167,7 +201,7 @@ def plan(conn: psycopg.Connection) -> Plan:
             other_name.append(row)
         else:
             left.append(row)
-    return Plan(accept, take_back, left, other_name)
+    return Plan(accept, take_back, left, other_name, mixed)
 
 
 def accept_clear(conn: psycopg.Connection) -> Plan:
@@ -186,7 +220,7 @@ def check(conn: psycopg.Connection, set_aside: bool) -> dict[str, tuple[int, int
     It pretends that nobody has decided anything, as with a new department.
     """
     rows = _read(conn)
-    clear = find_clear([_record(row, None) for row in rows])
+    clear, _ = _find_clear_unmixed([_record(row, None) for row in rows])
     counts = {}
     for system in ("openalex", "nsf"):
         labels = [(row["id"] in clear, row["label"]) for row in rows
@@ -202,6 +236,13 @@ def main() -> None:
     choice.add_argument("--save", action="store_true", help="accept them")
     choice.add_argument("--check", action="store_true", help="compare the rule with the labels")
     options = parser.parse_args()
+    try:
+        _run(options)
+    except (FetchError, LoaderError) as error:
+        raise SystemExit(f"{error}\nNothing was saved.") from None
+
+
+def _run(options: argparse.Namespace) -> None:
     with connect() as conn:
         if options.check:
             for name, set_aside in (("Practice labels", False), ("Set aside labels", True)):
@@ -217,7 +258,9 @@ def main() -> None:
     ):
         print(f"{title}: {len(rows)}")
         for row in rows:
-            print(f"  {row['id']} {row['researcher']}: {row['system']} {row['outside_name']}")
+            share = result.mixed.get(row["id"])
+            note = f" ({share:.0%} of its papers do not link up)" if share else ""
+            print(f"  {row['id']} {row['researcher']}: {row['system']} {row['outside_name']}{note}")
     print(f"Different name, so probably somebody else: {len(result.other_name)}")
     if not options.save:
         print("Nothing was saved. Add --save to accept the clear ones.")

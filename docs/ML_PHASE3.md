@@ -142,6 +142,36 @@ next department does.
 
 The rule then accepted 32 records in Biology. Nobody has checked those one by one.
 
+### Records that hold several people
+
+In Kinesiology and Engineering, 3 records that the rule picked were the right person, but
+also held many papers by others with the same name.
+
+The first idea was to look for mixed subjects. It did not work: several good records
+covered as many subjects as the bad ones. What worked was asking if the papers link up
+(`matching/links.py`). Start from the papers that name A&T. A paper is linked when it
+shares a co-author or a narrow subject with a linked paper. Count what is left over.
+
+| Records | Papers that do not link up |
+|---|---|
+| The 3 mixed ones | 46%, 52% and 73% |
+| Most good ones | Under 15% |
+
+A record with more than a third left over now goes to a person, and so do the
+professor's NSF awards if there is no other good record.
+
+- The limit of a third was chosen after seeing those 3 records, so they do not test it.
+- The labels give the same result as before: 31 right, 0 wrong, 32 left. They hold no
+  known mixed record that the older parts would accept, so they do not test it either.
+- It also questions professors who changed fields when they came to A&T, because their
+  older papers do not link up. Of the records accepted before, it questions 3: one mixed
+  record, one that looks like a change of field, and one with only 5 papers.
+- It can miss a mixed record when the other person has the same narrow subject. One
+  record with 1,214 papers by several people had almost nothing left over. Only the
+  school and shared name parts stop that one.
+- A few wrong papers in a good record still get through. People check those on the
+  review page.
+
 ## Traps
 
 - **Do not tune on the test group.** If you change the code after the final test, that

@@ -162,6 +162,7 @@ is blocked. Label made-up data FAKE.
 `matching.clear` accepts the matches that are clear, with `decide(..., by="rule")`. Run
 `python -m matching.clear` to look and add `--save` to accept. A person decides the rest.
 `name_matches.decided_by` is "person", "rule" or empty.
+It reads the papers of the records it may accept, from saved copies or from OpenAlex.
 
 ## Search
 

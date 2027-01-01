@@ -22,6 +22,26 @@ HERE = schools(clear.SCHOOL)
 ELSEWHERE = schools("FAKE College")
 
 
+def paper(*authors, subfield=None, here=False):
+    """A FAKE paper by A1 and others, as OpenAlex sends it."""
+    school = [{"id": f"https://openalex.org/{clear.NCAT}"}] if here else []
+    people = [{"author": {"id": "https://openalex.org/A1"}, "institutions": school}]
+    people += [{"author": {"id": f"https://openalex.org/{name}"}} for name in authors]
+    topic = {"subfield": {"id": subfield}} if subfield else None
+    return {"authorships": people, "primary_topic": topic}
+
+
+@pytest.fixture(autouse=True)
+def papers(monkeypatch):
+    """What each record holds. No test asks OpenAlex. Without an entry, all is well."""
+    held = {}
+    monkeypatch.setattr(clear, "fetch_all_papers", lambda author, _: held.get(author, ["fine"]))
+    real = clear.unlinked_share
+    monkeypatch.setattr(clear, "unlinked_share",
+                        lambda a, s, p: 0.0 if p == ["fine"] else real(a, s, p))
+    return held
+
+
 @pytest.fixture
 def ada(db):
     return add_person(db, "Ada Fakename")
@@ -89,6 +109,26 @@ def test_a_tiny_record_alone_does_not_clear_an_award(db, ada):
     add(db, ada, "A1", evidence=HERE | {"works_count": 1})
     add(db, ada, "1", system="nsf", evidence={"role": "lead"})
     assert clear.accept_clear(db).accept == []
+
+
+def test_a_record_with_other_peoples_papers_waits_with_its_awards(db, ada, papers):
+    papers["A1"] = [paper("A7", here=True), paper("A8"), paper("A9")]
+    record = add(db, ada, "A1")
+    award = add(db, ada, "1", system="nsf", evidence={"role": "lead"})
+    result = clear.accept_clear(db)
+    assert result.accept == [] and [row["id"] for row in result.left] == [record, award]
+    assert result.mixed == {record: pytest.approx(2 / 3)}
+
+
+def test_papers_link_up_through_people_and_subjects_step_by_step():
+    def share(*held):
+        return clear.unlinked_share("A1", clear.NCAT, held)
+
+    chain = [paper("A9", subfield="s2"), paper("A7", "A8"), paper("A8", subfield="s2")]
+    assert share(*chain, paper("A7", here=True)) == 0
+    assert share(paper("A7", here=True), paper("A8")) == 0.5
+    assert share(paper("A7"), paper("A7")) == 1  # nothing names the school
+    assert share() == 1
 
 
 def test_two_professors_cannot_both_own_a_record(db, ada):
