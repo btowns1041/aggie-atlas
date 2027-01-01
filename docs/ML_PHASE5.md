@@ -1,8 +1,16 @@
 # Phase 5: matching grants to professors
 
-You write one function: `match_grants` in `grants/matching.py`. Everything around
-it works already. Until you write it, `/grants/matches.html` says "Matching is not
-built yet".
+`match_grants` in `grants/matching.py` picks the open grants for one professor. It
+compares each grant with every paper and past grant of theirs, by meaning, and averages
+the best three. Without the AI model it falls back to shared words. How good it is:
+"Results so far", below. The rest of this page is the guide it was built from.
+
+Run this after loading new grants, or they cannot be matched by meaning:
+
+```bash
+.venv/bin/python -m grants.load
+.venv/bin/python -m search.index
+```
 
 **In:** a professor's id, the ids of grants that are still open, and a limit.
 **Out:** a list of `GrantMatch`, best first. Each has a score, plus the ids of the
@@ -95,5 +103,27 @@ their rankings were combined (reciprocal rank fusion with the usual setting of 6
 got 5 of 10 for Professor 1 with 2 not labeled, and 8 of 10 for Professor 2 with 1 not
 labeled. That is between 13 and 16 of 20, so it was left out.
 
-**Next.** Label the professor kept aside, then run `python -m grants.evaluation --final`
-once. After that, at least two professors rate their own matches.
+**Final test, run once on 2026-12-31.** Professor 3 was kept aside. Their labels were
+committed before the test ran, and no code changed after it.
+
+| Top 10 that fit | Professor 3 | All three professors |
+|---|---|---|
+| By meaning, used by the app | 10 of 10 | 25 of 30 |
+| By words | 6 of 10 | 18 of 30 |
+| Random grants | 2 of 6 | 6 of 18 |
+
+10 of 10 looks too good, so do not read it as "always right":
+
+- It is one professor, and the labels came from a student who leaned towards yes. 15
+  of the 23 grants were marked as fitting.
+- Some matches are weak. A grant for recording endangered languages was marked as
+  fitting, but the reason shown is a review of AI for medical images.
+- Some of the ten may not be open to a university. For 6 of them the eligibility on
+  Grants.gov does not clearly say, and the page tells the professor to check.
+- By meaning was ahead for two professors and tied for one.
+
+The final professor is now used up. Changing the code and testing on them again would
+not be fair.
+
+**Next.** At least two professors rate their own matches. They know their work, so
+their answers count for more than these.
