@@ -107,14 +107,14 @@ Match decisions, for the review command and the review page (`loaders/matches.py
 
 ```text
 list_matches(conn, researcher_id=None, status="suggested", system=None) -> list[dict]
-  id, system, outside_id, outside_name, status, evidence, score, researcher_id,
+  id, system, outside_id, outside_name, status, decided_by, evidence, score, researcher_id,
   researcher, department, url, source_name, fetched_at. In id order, never by
   score. status=None gives every status. papers_to_remove and grants_to_remove
   are what rejecting or undoing this one match would remove
 list_progress(conn) -> list[dict]
   researcher_id, researcher, department, matches_decided, matches_total,
   papers_checked, papers_total, one row for every researcher
-decide(conn, match_ids: list[int], status) -> Decision
+decide(conn, match_ids: list[int], status, by="person") -> Decision
   status: "confirmed", "rejected", or "suggested" to undo
   Decision: matches (id, system, outside_name, researcher_id, researcher),
   papers_removed, grants_removed. Changes nothing if any id is wrong
@@ -158,6 +158,10 @@ is blocked. Label made-up data FAKE.
 
 - `Person`: `name: str`, `department: str`
 - `OutsideRecord`: `system: str`, `name: str`, `evidence: dict` (above)
+
+`matching.clear` accepts the matches that are clear, with `decide(..., by="rule")`. Run
+`python -m matching.clear` to look and add `--save` to accept. A person decides the rest.
+`name_matches.decided_by` is "person", "rule" or empty.
 
 ## Search
 

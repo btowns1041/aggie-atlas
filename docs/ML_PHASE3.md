@@ -98,6 +98,38 @@ picked from the training pairs, and the test pairs were measured once.
 These test pairs are now used up. If the score changes, measure it on newly labeled
 professors, such as another department.
 
+## Accepting clear matches automatically
+
+A perfect name score is not enough, because two people can share a name. So
+`matching/clear.py` accepts a match only when the full name agrees, A&T is the only
+school on the record's newest papers, and nobody else seems to have that name. The
+exact rules are at the top of the file.
+
+```bash
+.venv/bin/python -m matching.clear          # look first. Saves nothing
+.venv/bin/python -m matching.clear --save
+```
+
+Measured on 2026-12-31 with all 139 labels, as if nobody had decided anything:
+
+| Labels | Accepted and right | Accepted and wrong | Theirs, left to a person |
+|---|---|---|---|
+| Practice | 28 | 0 | 18 |
+| Set aside | 6 | 0 | 11 |
+
+- None wrong out of 34 is not a promise. With 34 tries, the real rate could still be
+  as high as about 9%. It may also be worse in other departments.
+- The set aside labels were used once before, for the name score, so this is not a
+  fresh test. The rule was fixed before they were counted.
+- It accepts about half of the real matches. That is the price of being strict.
+- The rule about shared names came from two wrong records for one professor. They
+  failed the school rule by only one year.
+- Records with a different name are folded away on the review page and not rejected.
+  All 72 labeled ones were somebody else, but two that a person confirmed were our
+  own professor with a misspelled name.
+
+Check the accepted ones by eye after the first new department, before trusting this.
+
 ## Traps
 
 - **Do not tune on the test group.** If you change the code after the final test, that

@@ -2,7 +2,8 @@
 records are our professors, and checks the papers those records brought in.
 
 The rules live in loaders/matches.py. Scores and hand labels are never sent, so
-the page cannot hint at an answer.
+the page cannot hint at an answer. It is only told which records have a different
+name, because there are too many of those to read one by one.
 """
 
 from typing import Annotated, Literal
@@ -12,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from loaders import matches
 from loaders.review import RUN, evidence_lines
+from matching.clear import has_other_name
 from web.database import Database
 from web.guards import NoZeroByte
 
@@ -63,6 +65,10 @@ def one_researcher(researcher_id: Id, db: Database) -> dict:
                 "system": match["system"],
                 "outside_name": match["outside_name"],
                 "status": match["status"],
+                "automatic": match["decided_by"] == "rule",
+                "other_name": has_other_name(
+                    match["researcher"], match["outside_name"], match["evidence"]
+                ),
                 "evidence": evidence_lines(match["system"], match["evidence"]),
                 "papers_to_remove": match["papers_to_remove"],
                 "grants_to_remove": match["grants_to_remove"],
