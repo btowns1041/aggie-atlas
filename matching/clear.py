@@ -13,6 +13,8 @@ when all of these are true:
 3. Nobody else seems to have that name. If one record with the name belongs to another
    person, or looks like it, a person decides everything for that professor.
 4. No other professor of ours could own the same record.
+5. The OpenAlex record has at least 5 papers. A tiny record is often a paper that
+   OpenAlex gave to the wrong person, and the name cannot show that.
 
 Records with a different first or last name are counted apart. They are very likely
 somebody else, but a few are our own professor misspelled, so they are never rejected
@@ -42,6 +44,7 @@ from matching.scoring import (
 
 SCHOOL = "North Carolina Agricultural and Technical State University"
 RECENT_YEARS = 3  # a judgment: people do not publish every year
+FEWEST_PAPERS = 5  # a judgment, after 3 wrong records in Biology with 1 paper each
 SAME = 1.0
 
 _RECORDS = """
@@ -78,17 +81,18 @@ def find_clear(records: list[Record]) -> set[int]:
             owners[record.outside_id].add(record.researcher_id)
     searched, shared = set(), set()
     for record in same_name:
-        if record.outside.system == "openalex":
+        if record.outside.system == "openalex" and (record.answer or not _is_tiny(record)):
             searched.add(record.researcher_id)
         if record.answer is False or (record.answer is None and not _works_here_now(record)):
             shared.add(record.researcher_id)
     return {
         record.id
         for record in same_name
-        # Without an OpenAlex record, we cannot tell whether the name is shared.
+        # Without a good OpenAlex record, we cannot tell whether the name is shared.
         if record.researcher_id in searched - shared
         and compare_names(record.person.name, record.outside.name) == SAME
         and _works_here_now(record)
+        and not _is_tiny(record)
         and (record.outside.system != "openalex" or len(owners[record.outside_id]) == 1)
     }
 
@@ -106,6 +110,12 @@ def _works_here_now(record: Record) -> bool:
     newest = max((year for school in schools for year in school["years"]), default=0)
     at_newest = [school["name"] for school in schools if newest in school["years"]]
     return at_newest == [SCHOOL] and newest >= record.fetched_year - RECENT_YEARS
+
+
+def _is_tiny(record: Record) -> bool:
+    if record.outside.system == "nsf":
+        return False
+    return (record.outside.evidence.get("works_count") or 0) < FEWEST_PAPERS
 
 
 def _read(conn: psycopg.Connection) -> list[dict]:

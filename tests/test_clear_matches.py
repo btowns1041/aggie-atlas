@@ -14,7 +14,8 @@ YEAR = datetime.now(UTC).year
 
 
 def schools(*names, year=YEAR):
-    return {"schools": [{"name": name, "years": [year]} for name in names], "other_names": []}
+    return {"schools": [{"name": name, "years": [year]} for name in names], "other_names": [],
+            "works_count": 20}
 
 
 HERE = schools(clear.SCHOOL)
@@ -57,6 +58,7 @@ def test_looking_first_saves_nothing(db, ada):
     ("Ada Fakename", schools(clear.SCHOOL, "FAKE College")),  # two schools at once
     ("Ada Fakename", schools(clear.SCHOOL, year=YEAR - 4)),  # too old
     ("Ada Fakename", {"schools": []}),
+    ("Ada Fakename", HERE | {"works_count": clear.FEWEST_PAPERS - 1}),  # tiny
 ])
 def test_an_unclear_record_is_left_to_a_person(db, ada, name, evidence):
     match = add(db, ada, "A1", name, evidence)
@@ -72,6 +74,19 @@ def test_somebody_else_with_the_name_leaves_everything_to_a_person(db, ada):
 
 
 def test_awards_wait_until_openalex_was_searched(db, ada):
+    add(db, ada, "1", system="nsf", evidence={"role": "lead"})
+    assert clear.accept_clear(db).accept == []
+
+
+def test_a_tiny_record_waits_without_holding_up_the_others(db, ada):
+    main, tiny = add(db, ada, "A1"), add(db, ada, "A2", evidence=HERE | {"works_count": 1})
+    result = clear.accept_clear(db)
+    assert [row["id"] for row in result.accept] == [main]
+    assert [row["id"] for row in result.left] == [tiny]
+
+
+def test_a_tiny_record_alone_does_not_clear_an_award(db, ada):
+    add(db, ada, "A1", evidence=HERE | {"works_count": 1})
     add(db, ada, "1", system="nsf", evidence={"role": "lead"})
     assert clear.accept_clear(db).accept == []
 

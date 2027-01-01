@@ -128,7 +128,19 @@ Measured on 2026-12-31 with all 139 labels, as if nobody had decided anything:
   All 72 labeled ones were somebody else, but two that a person confirmed were our
   own professor with a misspelled name.
 
-Check the accepted ones by eye after the first new department, before trusting this.
+### What Biology showed
+
+Biology was the first department after Computer Science, on 2026-12-31. The rule picked
+45 records. Only the 4 that looked doubtful were checked by a person: 3 were somebody
+else's. Each of the 3 held one paper on an unrelated subject, which OpenAlex had given
+to the wrong person. Nothing had been saved.
+
+So the rule got a fifth part: an OpenAlex record with fewer than 5 papers goes to a
+person. With it, the labels above give 31 right (25 practice, 6 set aside), 0 wrong and
+32 left. It was written after seeing the 3 mistakes, so Biology does not test it. The
+next department does.
+
+The rule then accepted 32 records in Biology. Nobody has checked those one by one.
 
 ## Traps
 
