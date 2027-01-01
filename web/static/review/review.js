@@ -34,7 +34,8 @@ function matchItem(match) {
   const decided = match.status !== "suggested";
   return {
     key: `match-${match.id}`,
-    kind: "match",
+    // Folded away until somebody decides. Its own kind, so "next" never goes into it.
+    kind: match.other_name && !decided ? "other" : "match",
     name: `Match ${match.id}`,
     done: decided,
     title: match.outside_name,
@@ -189,6 +190,14 @@ function section(title, list, word, empty) {
     el("ul", { class: "plain" }, list.map(card)));
 }
 
+function otherNames(list) {
+  if (!list.length) return "";
+  return el("details", {},
+    el("summary", {}, `${amount(list.length, "record")} with a different name, probably not this professor`),
+    el("p", {}, "You can skip these. Open the list if a paper is missing, because a name can be misspelled."),
+    el("ul", { class: "plain" }, list.map(card)));
+}
+
 function loadHelp(commands) {
   if (!commands.length) return "";
   return el("section", { class: "card" },
@@ -225,7 +234,9 @@ async function load() {
   showProgress(select.selectedOptions[0], data.researcher.name, data.researcher.department,
     `${countDone(found)} of ${found.length}`, `${countDone(papers)} of ${papers.length}`);
   content.replaceChildren(
-    section("Matches", found, "decided", "No suggested matches for this professor yet."),
+    section("Matches", found.filter((item) => item.kind === "match"), "decided",
+      "No suggested matches for this professor yet."),
+    otherNames(found.filter((item) => item.kind === "other")),
     loadHelp(data.load),
     section("Papers", papers, "checked", "No papers are loaded for this professor yet."),
   );

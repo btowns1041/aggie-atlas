@@ -53,7 +53,6 @@ def test_looking_first_saves_nothing(db, ada):
 
 @pytest.mark.parametrize(("name", "evidence"), [
     ("A. Fakename", HERE),  # only an initial
-    ("Ada Other", HERE),
     ("Ada Fakename", ELSEWHERE),
     ("Ada Fakename", schools(clear.SCHOOL, "FAKE College")),  # two schools at once
     ("Ada Fakename", schools(clear.SCHOOL, year=YEAR - 4)),  # too old
@@ -130,3 +129,13 @@ def test_the_review_page_says_when_nobody_looked(saved_db):
     client.post(f"/api/review/matches/{match}", json={"status": "confirmed"})
     shown = client.get(f"/api/review/researchers/{person}").json()["matches"]
     assert [(m["status"], m["automatic"]) for m in shown] == [("confirmed", False)]
+
+
+def test_a_different_name_is_set_apart_and_never_rejected(db, ada):
+    other = add(db, ada, "A1", "Bea Fakename")
+    initial = add(db, ada, "A2", "A. Fakename")
+    result = clear.accept_clear(db)
+    assert [row["id"] for row in result.other_name] == [other]
+    assert [row["id"] for row in result.left] == [initial]
+    assert saved(db, other) == ("suggested", None)
+    assert not clear.has_other_name("Ada Fakename", "B. Smith", {"other_names": ["Ada Fakename"]})

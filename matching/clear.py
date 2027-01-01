@@ -14,6 +14,10 @@ when all of these are true:
    person, or looks like it, a person decides everything for that professor.
 4. No other professor of ours could own the same record.
 
+Records with a different first or last name are counted apart. They are very likely
+somebody else, but a few are our own professor misspelled, so they are never rejected
+here. The review page folds them away.
+
 It only ever says yes. It never rejects, and it never changes what a person decided, not
 even an undo. Running it again takes back an acceptance that is no longer clear, such as
 after a new search finds somebody else with the name.
@@ -28,7 +32,13 @@ from psycopg.rows import dict_row
 
 from db.connection import connect
 from loaders.matches import decide
-from matching.scoring import OutsideRecord, Person, compare_names, score_name_match
+from matching.scoring import (
+    OTHER_FIRST,
+    OutsideRecord,
+    Person,
+    compare_names,
+    score_name_match,
+)
 
 SCHOOL = "North Carolina Agricultural and Technical State University"
 RECENT_YEARS = 3  # a judgment: people do not publish every year
@@ -83,6 +93,12 @@ def find_clear(records: list[Record]) -> set[int]:
     }
 
 
+def has_other_name(name: str, outside_name: str, evidence: dict) -> bool:
+    """True when the first or last name is a different one. An initial is not."""
+    record = OutsideRecord("", outside_name, evidence)
+    return score_name_match(Person(name, ""), record) <= OTHER_FIRST
+
+
 def _works_here_now(record: Record) -> bool:
     if record.outside.system == "nsf":
         return True  # the loader only saves awards that A&T won
@@ -120,21 +136,28 @@ class Plan:
     accept: list[dict]
     take_back: list[dict]
     left: list[dict]  # for a person
+    other_name: list[dict]  # very likely somebody else. Folded away on the review page
 
 
 def plan(conn: psycopg.Connection) -> Plan:
     rows = _read(conn)
     clear = find_clear([_record(row, _answer(row)) for row in rows])
-    accept, take_back, left = [], [], []
+    accept, take_back, left, other_name = [], [], [], []
     for row in rows:
         ours = row["decided_by"] == "rule"
         # An undo leaves "person" on a suggested match, and "unsure" is an answer too.
         untouched = row["decided_by"] is None and row["label"] in (None, "same")
         if ours and row["id"] not in clear:
             take_back.append(row)
-        elif row["status"] == "suggested":
-            (accept if untouched and row["id"] in clear else left).append(row)
-    return Plan(accept, take_back, left)
+        elif row["status"] != "suggested":
+            continue
+        elif untouched and row["id"] in clear:
+            accept.append(row)
+        elif has_other_name(row["researcher"], row["outside_name"], row["evidence"]):
+            other_name.append(row)
+        else:
+            left.append(row)
+    return Plan(accept, take_back, left, other_name)
 
 
 def accept_clear(conn: psycopg.Connection) -> Plan:
@@ -177,11 +200,15 @@ def main() -> None:
                           f" {left} of theirs left to a person")
             return
         result = accept_clear(conn) if options.save else plan(conn)
-    for title, rows in (("Clear", result.accept), ("No longer clear", result.take_back)):
+    for title, rows in (
+        ("Clear", result.accept),
+        ("No longer clear", result.take_back),
+        ("For a person to decide", result.left),
+    ):
         print(f"{title}: {len(rows)}")
         for row in rows:
             print(f"  {row['id']} {row['researcher']}: {row['system']} {row['outside_name']}")
-    print(f"Left for a person: {len(result.left)}")
+    print(f"Different name, so probably somebody else: {len(result.other_name)}")
     if not options.save:
         print("Nothing was saved. Add --save to accept the clear ones.")
 
