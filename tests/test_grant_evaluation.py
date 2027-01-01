@@ -38,7 +38,8 @@ def test_the_list_to_label_hides_where_a_grant_came_from(db, monkeypatch):
             "INSERT INTO opportunities (grants_gov_id, opportunity_number, title, agency,"
             " source_id) VALUES (%s, 'FAKE', %s, 'FAKE', %s)", (str(number), title, source))
     page, answers = pool.build(db)
-    assert {a["professor"] for a in answers} == {"FAKE Ada Example"}  # the other has one paper
+    people = {(a["professor"], a["name"]) for a in answers}
+    assert people == {("Professor 1", "FAKE Ada Example")}  # the other has one paper
     assert len({a["grants_gov_id"] for a in answers}) == len(answers) > pool.RANDOM_GRANTS
     assert "<b>" not in page
     assert "random" not in page.lower()

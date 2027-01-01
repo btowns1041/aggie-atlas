@@ -18,6 +18,7 @@ import psycopg
 from db.connection import connect
 from grants import queries
 from grants.deadlines import today_eastern
+from grants.evaluation import names_file
 from grants.matching import match_by_meaning, match_by_words
 from labeling.summary import STYLE, professor_card
 from loaders.fetch import data_dir
@@ -74,7 +75,8 @@ def build(conn: psycopg.Connection) -> tuple[str, list[dict]]:
         for number, grant_id in enumerate(pick_grants(conn, researcher_id, list(grants)), 1):
             grant = grants[grant_id]
             parts.append(_grant(number, grant))
-            answers.append({"professor": name, "number": number, "group": group,
+            answers.append({"professor": f"Professor {place + 1}", "name": name,
+                            "number": number, "group": group,
                             "grants_gov_id": grant["grants_gov_id"], "title": grant["title"]})
     page = (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
@@ -94,6 +96,8 @@ def main() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "grants.html").write_text(page, encoding="utf-8")
     (folder / "grants_to_label.json").write_text(json.dumps(answers, indent=1), encoding="utf-8")
+    names = {answer["professor"]: answer["name"] for answer in answers}
+    names_file().write_text(json.dumps(names, indent=1), encoding="utf-8")
     print(f"Wrote {len(answers)} grants to {folder / 'grants.html'}")
 
 
