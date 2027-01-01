@@ -1,0 +1,71 @@
+professor,grants_gov_id,title,fits,group
+Professor 1,320087,Security and Preparedness (SAP),yes,practice
+Professor 1,359325,Community Infrastructure for Research in Computer and Information Science and Engineering (CIRC),yes,practice
+Professor 1,363268,Unlocking Dataset Value for AI-Enabled Scientific Discovery (AI Datasets),no,practice
+Professor 1,348985,Research Experiences for Undergraduates (REU),yes,practice
+Professor 1,363696,Fiscal Year (FY) 2027 AmeriCorps State and National Competitive Grants,no,practice
+Professor 1,355100,Advanced Technological Education (ATE),yes,practice
+Professor 1,359655,NIA Expanding Research in AD/ADRD (ERA) Summer Research Education Program (R25 Independent Clinical Trial Not Allowed),no,practice
+Professor 1,363906,Fiscal Year (FY) 2027 Department of War Multidisciplinary Research Program of the University Research Initiative (MURI),yes,practice
+Professor 1,358937,Development of Interventions to Prevent and Treat Substance Use Disorders and Overdose (UG3/UH3 - Clinical Trial Optional),no,practice
+Professor 1,362061,Chemical Process Systems (CPS),no,practice
+Professor 1,348599,Historically Black Colleges and Universities - Excellence in Research (HBCU - EiR),yes,practice
+Professor 1,356129,Mid-scale Research Infrastructure-1,yes,practice
+Professor 1,363985,National Parks Business Plan Internship,no,practice
+Professor 1,361238,Artificial Intelligence and Cybersecurity Education Innovation and Scholarship for Service (CyberAI SFS),yes,practice
+Professor 1,358380,Department of War Cyber Service Academy (DoW CSA),yes,practice
+Professor 1,358004,Cybersecurity Innovation for Cyberinfrastructure (CICI),yes,practice
+Professor 1,360149,Computer and Information Science and Engineering (CISE): Future Computing Research (Future CoRe),yes,practice
+Professor 1,358864,Community-Based Participatory Research to Advance Data and Practice Transformation (ADAPT) for Optimizing Oral Health for All (UG3/UH3 Clinical Trial Optional),no,practice
+Professor 1,357568,Research Enhancement Award Program (REAP) for Health Professional Schools and Graduate Schools (R15 Clinical Trial Not Allowed),no,practice
+Professor 1,359003,"Advancing Bioinformatics, Translational Bioinformatics and Computational Biology Research (R01 Clinical Trial Optional)",no,practice
+Professor 1,362029,Tribal Colleges Research Grants Program,no,practice
+Professor 1,45810,Sociology,no,practice
+Professor 1,364471,Early Career Research Program (ECRP),yes,practice
+Professor 1,344608,Training-based Workforce Development for Advanced Cyberinfrastructure,yes,practice
+Professor 2,360642,Centers of Excellence in Genomic Science (RM1 Clinical Trial Optional),yes,practice
+Professor 2,356879,Pilot Projects Investigating Understudied Proteins Associated with Rare Diseases (R03 Clinical Trial Not Allowed),yes,practice
+Professor 2,362952,Systems Biology of Infection and Inflammation in Chronic Diseases (U19 Clinical Trial Not Allowed),yes,practice
+Professor 2,359650,Limited Competition: Superfund Hazardous Substance Research and Training Program (P42 Clinical Trial Optional),yes,practice
+Professor 2,364099,"FY 2027 – 2029 Broad Agency Announcement (BAA), National Marine Fisheries Service",no,practice
+Professor 2,363268,Unlocking Dataset Value for AI-Enabled Scientific Discovery (AI Datasets),yes,practice
+Professor 2,361526,The Genesis Mission: Transforming Science and Energy with AI,no,practice
+Professor 2,357010,Natural History of Disorders Screenable in the Newborn Period (R01 Clinical Trial Optional),no,practice
+Professor 2,362731,"Integrated Viral Hepatitis Surveillance, Testing, Treatment, and Prevention Programs for Health Departments (IVH-STTP)",no,practice
+Professor 2,364322,FY 2027 National Infrastructure Investments,no,practice
+Professor 2,356888,Computational Approaches to Curation at Scale for Biomedical Research Assets (R01 Clinical Trial Not Allowed),yes,practice
+Professor 2,364231,Cooperative Agreement for affiliated Partner with Gulf Coast Cooperative Ecosystem Studies Unit,no,practice
+Professor 2,359003,"Advancing Bioinformatics, Translational Bioinformatics and Computational Biology Research (R01 Clinical Trial Optional)",yes,practice
+Professor 2,362029,Tribal Colleges Research Grants Program,yes,practice
+Professor 2,364345,Recovery and Recycling of Critical Minerals from Waste Materials,no,practice
+Professor 2,357474,Career Transition Award for NINDS Intramural Clinician-Scientists (K22 Clinical Trial Not Allowed),no,practice
+Professor 2,361249,Postdoctoral Research Fellowships in Biology (PRFB),yes,practice
+Professor 2,354081,Academic Research Enhancement Award (AREA) for Undergraduate-Focused Institutions (R15 Clinical Trial Required),yes,practice
+Professor 2,344715,Oceanographic Facilities and Equipment Support,no,practice
+Professor 2,361238,Artificial Intelligence and Cybersecurity Education Innovation and Scholarship for Service (CyberAI SFS),yes,practice
+Professor 2,364347,Designing Materials to Revolutionize and Engineer our Future (DMREF),no,practice
+Professor 2,361318,"NLM Institutional Grants for Research Training in Biomedical Informatics, Data Science, and AI (T15 Independent Clinical Trial Not Allowed)",yes,practice
+Professor 2,364244,DHS S&T Center of Excellence Supplemement Applications,yes,practice
+Professor 3,363446,Innovative Traffic Safety Enforcement (ITSE) Grant Program,yes,final
+Professor 3,359274,Early-Stage Dissemination and Implementation Research in Communication Disorders (R21 Clinical Trial Optional),yes,final
+Professor 3,356763,NIDCD Early Career Research(ECR) Award (R21 Clinical Trial Optional),yes,final
+Professor 3,363833,Agriculture Innovation Center Grant Program,no,final
+Professor 3,45812,Linguistics,no,final
+Professor 3,358004,Cybersecurity Innovation for Cyberinfrastructure (CICI),yes,final
+Professor 3,352273,NIDCD Research Career Enhancement Award for Established Investigators (K18 Clinical Trial Not Allowed),yes,final
+Professor 3,363523,"The Home Visiting Research, Improvement, Sustainability and Evaluation Center (HV-RISE)",no,final
+Professor 3,361333,Pathways to Enable Secure Open-Source Ecosystems (PESOSE),yes,final
+Professor 3,357812,NIH Research Project Grant (Parent R01 Clinical Trial Not Allowed),yes,final
+Professor 3,363614,"Engineering (ENG): Civil, Mechanical and Manufacturing Innovation (CMMI)",yes,final
+Professor 3,364340,Data Driven Approaches to Crime and Traffic Safety (“DDACTS”) 2.0,yes,final
+Professor 3,364212,State Process for Informing Consumers of Recalls Program,yes,final
+Professor 3,357836,Limited Competition: Ruth L. Kirschstein National Research Service Award (NRSA) Predoctoral Research Training Grant for the Clinical and Translational Science Awards (CTSA) Program (T32 Clinical Trial Not Allowed),no,final
+Professor 3,359003,"Advancing Bioinformatics, Translational Bioinformatics and Computational Biology Research (R01 Clinical Trial Optional)",yes,final
+Professor 3,352270,NIDCD Research Career Enhancement Award for Established Investigators (K18 Clinical Trial Required),no,final
+Professor 3,342475,NSF Dynamic Language Infrastructure - NEH Documenting Endangered Languages (DLI-DEL),yes,final
+Professor 3,364263,Fiscal Year 2026 Great American Digital Corridors (GADC) Program,yes,final
+Professor 3,361318,"NLM Institutional Grants for Research Training in Biomedical Informatics, Data Science, and AI (T15 Independent Clinical Trial Not Allowed)",yes,final
+Professor 3,358202,NCI Pathway to Independence Award (K99/R00 Clinical Trial Required),no,final
+Professor 3,363268,Unlocking Dataset Value for AI-Enabled Scientific Discovery (AI Datasets),yes,final
+Professor 3,361164,Discovery of the Genetic Basis of Childhood Cancers and of Congenital Anomalies: Gabriella Miller Kids First Pediatric Research Program (X01 Clinical Trial Not Allowed),no,final
+Professor 3,363613,"Engineering (ENG): Electrical, Communications, and Computing Systems (ECCS)",no,final

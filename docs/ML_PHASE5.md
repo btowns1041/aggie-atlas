@@ -1,8 +1,16 @@
 # Phase 5: matching grants to professors
 
-You write one function: `match_grants` in `grants/matching.py`. Everything around
-it works already. Until you write it, `/grants/matches.html` says "Matching is not
-built yet".
+`match_grants` in `grants/matching.py` picks the open grants for one professor. It
+compares each grant with every paper and past grant of theirs, by meaning, and averages
+the best three. Without the AI model it falls back to shared words. How good it is:
+"Results so far", below. The rest of this page is the guide it was built from.
+
+Run this after loading new grants, or they cannot be matched by meaning:
+
+```bash
+.venv/bin/python -m grants.load
+.venv/bin/python -m search.index
+```
 
 **In:** a professor's id, the ids of grants that are still open, and a limit.
 **Out:** a list of `GrantMatch`, best first. Each has a score, plus the ids of the
@@ -66,3 +74,56 @@ your Phase 4 code expect a short question? What happens to them with 1,000 words
 Why this score and not another? What does it get wrong? How do you know it is
 better than the simple version? Who is left out, such as a new professor with no
 papers?
+
+## Results so far
+
+On 2026-12-31 Claude wrote both versions, by meaning and by words, at Brandon's
+request. Brandon labeled open grants for two practice professors. The page was shuffled
+and did not say where each grant came from. He labeled the second professor after
+hearing how the first one turned out, but without seeing any scores for the second.
+
+| Top 10 that fit | Professor 1 | Professor 2 | Both |
+|---|---|---|---|
+| By meaning, used by the app | 8 of 10 | 7 of 10 | 15 of 20 |
+| By words | 5 of 10 | 7 of 10 | 12 of 20 |
+| Random grants | 2 of 6 | 2 of 6 | 4 of 12 |
+
+- Two professors is a small test. 15 against 12 could be luck. Both look better than
+  random grants.
+- A student made the labels, not the professors.
+- The labels only cover grants that one version picked, plus the random ones. Good
+  grants that neither version found are not counted.
+- By meaning missed the NSF grant for historically Black colleges for Professor 1. It
+  was in place 16, and by words put it third.
+- The Tribal colleges grant shows that a topic can fit when the college may not be
+  allowed to apply. Eligibility has to be checked apart from the match.
+
+**A change that did not clearly help.** The two versions make different mistakes, so
+their rankings were combined (reciprocal rank fusion with the usual setting of 60). It
+got 5 of 10 for Professor 1 with 2 not labeled, and 8 of 10 for Professor 2 with 1 not
+labeled. That is between 13 and 16 of 20, so it was left out.
+
+**Final test, run once on 2026-12-31.** Professor 3 was kept aside. Their labels were
+committed before the test ran, and no code changed after it.
+
+| Top 10 that fit | Professor 3 | All three professors |
+|---|---|---|
+| By meaning, used by the app | 10 of 10 | 25 of 30 |
+| By words | 6 of 10 | 18 of 30 |
+| Random grants | 2 of 6 | 6 of 18 |
+
+10 of 10 looks too good, so do not read it as "always right":
+
+- It is one professor, and the labels came from a student who leaned towards yes. 15
+  of the 23 grants were marked as fitting.
+- Some matches are weak. A grant for recording endangered languages was marked as
+  fitting, but the reason shown is a review of AI for medical images.
+- Some of the ten may not be open to a university. For 6 of them the eligibility on
+  Grants.gov does not clearly say, and the page tells the professor to check.
+- By meaning was ahead for two professors and tied for one.
+
+The final professor is now used up. Changing the code and testing on them again would
+not be fair.
+
+**Next.** At least two professors rate their own matches. They know their work, so
+their answers count for more than these.

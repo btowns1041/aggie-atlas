@@ -28,7 +28,7 @@ Nobody is shown when the best score is too low.
 
 ```bash
 ollama pull all-minilm
-.venv/bin/python -m search.index     # after loading papers or grants
+.venv/bin/python -m search.index     # after loading papers, past grants or open grants
 .venv/bin/python -m search.measure   # score the practice searches
 ```
 

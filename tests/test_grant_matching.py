@@ -1,8 +1,7 @@
-"""Brandon fills these in during Phase 5. See docs/ML_PHASE5.md.
+"""Rules that any good version of the matching must follow, by meaning and by words.
 
-They check rules that any good version must follow. They do not check whether
-the matches are good: only professors' ratings can show that. Remove a skip line
-when you start on that rule. All records here are FAKE.
+They do not check whether the matches are good: only people's ratings can show
+that. All records and the model are FAKE.
 """
 
 from datetime import UTC, datetime
@@ -11,12 +10,22 @@ import pytest
 
 from grants.matching import match_grants
 from loaders.sources import save_source
+from search import index
 
-not_written = pytest.mark.skip(reason="Phase 5: Brandon writes match_grants")
+
+@pytest.fixture(params=["meaning", "words"], autouse=True)
+def way(request, monkeypatch):
+    """Run every test twice. By words is what happens when nothing is indexed."""
+    # This FAKE model only knows water, dancing, and a little about everything.
+    monkeypatch.setattr(index, "embed", lambda texts: [
+        [0.8, 0.6, 0.0] if "water" in text.lower() else [0.1, 0.2, 0.97] for text in texts
+    ])
+    return request.param
+
 
 
 @pytest.fixture
-def fake(db):
+def fake(db, way):
     """FAKE: one professor with one past grant about water sensors, one professor
     with no records, and two open grants."""
     source = save_source(db, "https://example.com/fake", "FAKE source", datetime.now(UTC))
@@ -39,11 +48,12 @@ def fake(db):
                    " description, source_id) VALUES (%s, 'FAKE', %s, 'FAKE', %s, %s)")
     water = add(opportunity, "1", "Clean water monitoring", "Sensors for river water.", source)
     dance = add(opportunity, "2", "Community dance festivals", "Money for dancers.", source)
+    if way == "meaning":
+        index.update_index(db)
     return {"professor": professor, "nobody": nobody, "award": award,
             "water": water, "dance": dance}
 
 
-@not_written
 def test_results_come_from_the_given_grants_best_first(db, fake):
     given = [fake["water"], fake["dance"]]
     results = match_grants(db, fake["professor"], given, limit=10)
@@ -53,14 +63,12 @@ def test_results_come_from_the_given_grants_best_first(db, fake):
     assert scores == sorted(scores, reverse=True)
 
 
-@not_written
 def test_never_returns_a_grant_that_was_not_given(db, fake):
     results = match_grants(db, fake["professor"], [fake["dance"]], limit=10)
     assert fake["water"] not in {item.opportunity_id for item in results}
     assert match_grants(db, fake["professor"], [], limit=10) == []
 
 
-@not_written
 def test_every_match_names_the_professors_own_records(db, fake):
     results = match_grants(db, fake["professor"], [fake["water"], fake["dance"]], limit=10)
     assert results
@@ -69,18 +77,25 @@ def test_every_match_names_the_professors_own_records(db, fake):
         assert set(item.grant_ids) <= {fake["award"]}
 
 
-@not_written
 def test_an_easy_case(db, fake):
     results = match_grants(db, fake["professor"], [fake["dance"], fake["water"]], limit=10)
     assert results[0].opportunity_id == fake["water"]
 
 
-@not_written
 def test_a_professor_with_no_records_gets_no_matches(db, fake):
     assert match_grants(db, fake["nobody"], [fake["water"], fake["dance"]], limit=10) == []
 
 
-@not_written
 def test_respects_the_limit(db, fake):
     results = match_grants(db, fake["professor"], [fake["water"], fake["dance"]], limit=1)
     assert len(results) <= 1
+
+
+def test_it_says_when_it_can_only_use_words(db, fake, way, caplog):
+    match_grants(db, fake["professor"], [fake["water"]])
+    assert ("by words only" in caplog.text) == (way == "words")
+
+
+def test_no_common_words_means_no_match(db, fake, way):
+    if way == "words":
+        assert match_grants(db, fake["professor"], [fake["dance"]]) == []

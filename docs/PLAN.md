@@ -138,10 +138,11 @@ reason, and the share of results marked good is measured and written down.
 
 ## Phase 5: grant finder
 
-- [ ] Load open federal grants from Grants.gov into `opportunities` (check its
+- [x] Load open federal grants from Grants.gov into `opportunities` (check its
       current API)
-- [ ] Match them to researchers, with a reason and the deadline
-- [ ] Hide grants that have closed
+- [x] Match them to researchers, with a reason and the deadline. Results are in
+      `docs/ML_PHASE5.md`
+- [x] Hide grants that have closed
 - [ ] Have at least 2 professors rate their matches
 
 **Done when:** 2 professors have rated their matches.
