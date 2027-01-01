@@ -70,21 +70,30 @@ papers?
 ## Results so far
 
 On 2026-12-31 Claude wrote both versions, by meaning and by words, at Brandon's
-request. Brandon labeled 24 open grants for one practice professor before anyone saw
-the scores. The page was shuffled and did not say where each grant came from.
+request. Brandon labeled open grants for two practice professors. The page was shuffled
+and did not say where each grant came from. He labeled the second professor after
+hearing how the first one turned out, but without seeing any scores for the second.
 
-| Top 10 for Professor 1 | Fit |
-|---|---|
-| By meaning | 8 of 10 |
-| By words | 5 of 10 |
-| Random grants | 2 of 6 |
+| Top 10 that fit | Professor 1 | Professor 2 | Both |
+|---|---|---|---|
+| By meaning, used by the app | 8 of 10 | 7 of 10 | 15 of 20 |
+| By words | 5 of 10 | 7 of 10 | 12 of 20 |
+| Random grants | 2 of 6 | 2 of 6 | 4 of 12 |
 
-- This is one professor, labeled by a student and not by the professor. It is an early
-  sign and not proof.
-- By meaning missed the NSF grant for historically Black colleges, which fits and which
-  by words ranked third.
-- By meaning wrongly showed a bioinformatics grant and one for Tribal colleges.
-- The labels only cover grants that one version picked, plus six random ones. Good
+- Two professors is a small test. 15 against 12 could be luck. Both look better than
+  random grants.
+- A student made the labels, not the professors.
+- The labels only cover grants that one version picked, plus the random ones. Good
   grants that neither version found are not counted.
-- Next: label the second practice professor, then the one kept aside. Do not change
-  the code because of one professor.
+- By meaning missed the NSF grant for historically Black colleges for Professor 1. It
+  was in place 16, and by words put it third.
+- The Tribal colleges grant shows that a topic can fit when the college may not be
+  allowed to apply. Eligibility has to be checked apart from the match.
+
+**A change that did not clearly help.** The two versions make different mistakes, so
+their rankings were combined (reciprocal rank fusion with the usual setting of 60). It
+got 5 of 10 for Professor 1 with 2 not labeled, and 8 of 10 for Professor 2 with 1 not
+labeled. That is between 13 and 16 of 20, so it was left out.
+
+**Next.** Label the professor kept aside, then run `python -m grants.evaluation --final`
+once. After that, at least two professors rate their own matches.
