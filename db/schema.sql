@@ -50,6 +50,11 @@ CREATE TABLE IF NOT EXISTS name_matches (
     UNIQUE (researcher_id, outside_system, outside_id),
     CHECK ((status = 'suggested') = (decided_at IS NULL))
 );
+-- Who decided: a person, or the rule in matching/clear.py. Empty when nobody has, and
+-- for what people decided before this column existed. An undo by a person stays
+-- "person", so that the rule does not accept the match again.
+ALTER TABLE name_matches ADD COLUMN IF NOT EXISTS
+    decided_by text CHECK (decided_by IN ('person', 'rule'));
 
 -- One OpenAlex author cannot be confirmed as two different professors.
 CREATE UNIQUE INDEX IF NOT EXISTS name_matches_one_openalex_owner_idx

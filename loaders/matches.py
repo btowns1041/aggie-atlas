@@ -144,7 +144,8 @@ def list_matches(
         get_researcher(conn, researcher_id)
     return conn.cursor(row_factory=dict_row).execute(
         "SELECT m.id, m.outside_system AS system, m.outside_id, m.outside_name,"
-        " m.status, m.evidence, m.score, m.researcher_id, r.name AS researcher, r.department,"
+        " m.status, m.decided_by, m.evidence, m.score, m.researcher_id,"
+        " r.name AS researcher, r.department,"
         " s.url, s.name AS source_name, s.fetched_at,"
         " (SELECT count(*) FROM researcher_papers l WHERE l.name_match_id = m.id"
         "  AND NOT EXISTS (SELECT 1 FROM match_papers mp"
@@ -164,8 +165,12 @@ def list_matches(
 
 
 @_one_change_at_a_time
-def decide(conn: psycopg.Connection, match_ids: list[int], status: str) -> Decision:
-    """Save a person's decision. Changes nothing if any id is wrong.
+def decide(
+    conn: psycopg.Connection, match_ids: list[int], status: str, by: str | None = "person"
+) -> Decision:
+    """Save a decision. Changes nothing if any id is wrong.
+
+    by is "person", "rule" for matching/clear.py, or None when the rule takes one back.
 
     Papers and grants stay linked only while a confirmed match supports them.
     """
@@ -182,10 +187,12 @@ def decide(conn: psycopg.Connection, match_ids: list[int], status: str) -> Decis
 
     # Repeating a decision keeps the time it was first made.
     conn.execute(
-        "UPDATE name_matches SET status = %(status)s,"
-        " decided_at = CASE WHEN %(status)s = 'suggested' THEN NULL ELSE now() END"
-        " WHERE id = ANY(%(ids)s) AND status <> %(status)s",
-        {"status": status, "ids": ids},
+        "UPDATE name_matches SET status = %(status)s, decided_by = %(by)s,"
+        " decided_at = CASE WHEN %(status)s = 'suggested' THEN NULL"
+        "  WHEN status = %(status)s THEN decided_at ELSE now() END"
+        " WHERE id = ANY(%(ids)s)"
+        " AND (status <> %(status)s OR decided_by IS DISTINCT FROM %(by)s)",
+        {"status": status, "ids": ids, "by": by},
     )
     people = [match["researcher_id"] for match in matches]
     return Decision(matches, _update_paper_links(conn, people), _update_grant_links(conn, people))

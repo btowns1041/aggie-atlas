@@ -40,8 +40,9 @@ function matchItem(match) {
     title: match.outside_name,
     source: match.source,
     details: [
-      el("p", {}, `${RECORD_TYPES[match.system] ?? match.system}. Your decision: `,
-        el("strong", {}, DECISIONS[match.status])),
+      el("p", {}, `${RECORD_TYPES[match.system] ?? match.system}. ${match.automatic ? "Decision" : "Your decision"}: `,
+        el("strong", {}, match.automatic ? "accepted automatically" : DECISIONS[match.status]),
+        match.automatic ? ". Nobody has looked at it. Confirm it if it is right." : ""),
       el("ul", { class: "evidence" }, match.evidence.map((line) => el("li", {}, line.trim()))),
       sourceLine(match.source),
       el("p", { class: "quiet" }, match.status === "confirmed"

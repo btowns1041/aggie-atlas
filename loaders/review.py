@@ -116,6 +116,8 @@ def show_matches(matches: list[dict], status: str) -> None:
             say(f"=== Researcher {researcher_id}: {match['researcher']}, {match['department']} ===")
             say()
         say(f"Match {match['id']} ({status}): {match['outside_name']}")
+        if match["decided_by"] == "rule":
+            say("  Accepted automatically by matching.clear. Nobody has looked at it.")
         say(f"  From: {match['system']}")
         say(f"  Open: {match['url']}")
         if match["score"] is not None:

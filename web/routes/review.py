@@ -63,6 +63,7 @@ def one_researcher(researcher_id: Id, db: Database) -> dict:
                 "system": match["system"],
                 "outside_name": match["outside_name"],
                 "status": match["status"],
+                "automatic": match["decided_by"] == "rule",
                 "evidence": evidence_lines(match["system"], match["evidence"]),
                 "papers_to_remove": match["papers_to_remove"],
                 "grants_to_remove": match["grants_to_remove"],
